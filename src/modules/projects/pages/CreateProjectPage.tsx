@@ -23,6 +23,7 @@ import {
   Alert,
   RadioGroup,
   Radio,
+  Autocomplete,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import SaveIcon from '@mui/icons-material/Save';
@@ -108,7 +109,7 @@ export const CreateProjectPage: React.FC = () => {
   const createProject = useCreateProject(); // For creating a new parent project + part
   const createPart = useCreatePart();       // For creating a part under an existing project
   
-  const { data: projectsData } = useGetProjects({ limit: 500 });
+  const { data: projectsData, isLoading: projectsLoading } = useGetProjects({ limit: 500 });
   const { data: clients = [] } = useGetClientsLookup();
   const { data: managers = [] } = useGetEmployeesLookup();
   const { data: departments = [] } = useGetDepartmentsLookup();
@@ -322,24 +323,38 @@ export const CreateProjectPage: React.FC = () => {
 
               {associationMode === 'existing' ? (
                 <Grid size={{ xs: 12 }}>
-                  <FormControl fullWidth size="small" error={!!errors.parentProjectId}>
-                    <Typography variant="caption" sx={{ mb: 0.5, display: 'block', fontWeight: 600 }}>
-                      Select Project / Package *
-                    </Typography>
-                    <Controller
-                      name="parentProjectId"
-                      control={control}
-                      render={({ field }) => (
-                        <Select {...field} displayEmpty>
-                          <MenuItem value="" disabled>-- Select Existing Project --</MenuItem>
-                          {projects.map((p) => (
-                            <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>
-                          ))}
-                        </Select>
-                      )}
-                    />
-                    {errors.parentProjectId && <FormHelperText>{errors.parentProjectId.message}</FormHelperText>}
-                  </FormControl>
+                  <Typography variant="caption" sx={{ mb: 0.5, display: 'block', fontWeight: 600 }}>
+                    Select Project / Package *
+                  </Typography>
+                  <Controller
+                    name="parentProjectId"
+                    control={control}
+                    render={({ field: { onChange, value } }) => {
+                      const selectedProject = projects.find((p) => p.id === value) || null;
+                      return (
+                        <Autocomplete
+                          options={projects}
+                          loading={projectsLoading}
+                          getOptionLabel={(option) => (typeof option === 'string' ? option : option.name || '')}
+                          isOptionEqualToValue={(option, val) => option.id === val?.id}
+                          value={selectedProject}
+                          onChange={(_, newValue) => {
+                            onChange(newValue ? newValue.id : '');
+                          }}
+                          renderInput={(params) => (
+                            <TextField
+                              {...params}
+                              size="small"
+                              placeholder="-- Select Existing Project --"
+                              error={!!errors.parentProjectId}
+                              helperText={errors.parentProjectId?.message}
+                            />
+                          )}
+                          noOptionsText="No projects found"
+                        />
+                      );
+                    }}
+                  />
                 </Grid>
               ) : (
                 <>
@@ -447,23 +462,43 @@ export const CreateProjectPage: React.FC = () => {
               </Grid>
 
               <Grid size={{ xs: 12, sm: 4 }}>
-                <FormControl fullWidth size="small">
-                  <Typography variant="caption" sx={{ mb: 0.5, display: 'block', fontWeight: 600 }}>
-                    Project Manager
-                  </Typography>
-                  <Controller
-                    name="projectManagerId"
-                    control={control}
-                    render={({ field }) => (
-                      <Select {...field} displayEmpty>
-                        <MenuItem value="">-- Unassigned --</MenuItem>
-                        {filteredManagers.map((m) => (
-                          <MenuItem key={m.id} value={m.id}>{m.displayName}</MenuItem>
-                        ))}
-                      </Select>
-                    )}
-                  />
-                </FormControl>
+                <Typography variant="caption" sx={{ mb: 0.5, display: 'block', fontWeight: 600 }}>
+                  Project Manager
+                </Typography>
+                <Controller
+                  name="projectManagerId"
+                  control={control}
+                  render={({ field: { onChange, value } }) => {
+                    const selectedManager = managers.find((m) => m.id === value) || null;
+                    return (
+                      <Autocomplete
+                        options={managers}
+                        getOptionLabel={(option) =>
+                          typeof option === 'string'
+                            ? option
+                            : option.displayName
+                            ? `${option.displayName} (${option.employeeCode})`
+                            : option.employeeCode || ''
+                        }
+                        isOptionEqualToValue={(option, val) => option.id === val?.id}
+                        value={selectedManager}
+                        onChange={(_, newValue) => {
+                          onChange(newValue ? newValue.id : '');
+                        }}
+                        renderInput={(params) => (
+                          <TextField
+                            {...params}
+                            size="small"
+                            placeholder="Search & Select Project Manager..."
+                            error={!!errors.projectManagerId}
+                            helperText={errors.projectManagerId?.message}
+                          />
+                        )}
+                        noOptionsText="No employees found"
+                      />
+                    );
+                  }}
+                />
               </Grid>
 
               <Grid size={{ xs: 12, sm: 4 }}>

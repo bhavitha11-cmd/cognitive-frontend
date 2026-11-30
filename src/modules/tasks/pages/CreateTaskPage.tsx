@@ -200,16 +200,17 @@ export const CreateTaskPage: React.FC = () => {
 
   const watchedTeamId = watch('teamId');
 
-  // Filter employees to show only those belonging to the selected team.
-  // Fall back to department filtering if no team is selected.
-  const filteredEmployees = React.useMemo(() => {
-    if (watchedTeamId) {
-      return activeEmployees.filter((e) => e.teamId === watchedTeamId);
-    }
-    if (selectedDeptId) {
-      return activeEmployees.filter((e) => e.departmentId === selectedDeptId);
-    }
-    return activeEmployees;
+  // Sort employees so members of the selected team/department appear at the top,
+  // while keeping ALL active employees available for searching & assignment ("everyone's names").
+  const sortedEmployees = React.useMemo(() => {
+    if (!watchedTeamId && !selectedDeptId) return activeEmployees;
+    return [...activeEmployees].sort((a, b) => {
+      const aMatch = watchedTeamId ? a.teamId === watchedTeamId : a.departmentId === selectedDeptId;
+      const bMatch = watchedTeamId ? b.teamId === watchedTeamId : b.departmentId === selectedDeptId;
+      if (aMatch && !bMatch) return -1;
+      if (!aMatch && bMatch) return 1;
+      return 0;
+    });
   }, [watchedTeamId, selectedDeptId, activeEmployees]);
 
   // Reset assignee if selected team changes
@@ -834,24 +835,44 @@ export const CreateTaskPage: React.FC = () => {
               </Grid>
 
               {/* Assigned To */}
-              <Grid size={{ xs: 12, sm: 12 }}>
-                <FormControl fullWidth size="small">
-                  <InputLabel shrink>Assigned To</InputLabel>
-                  <Controller
-                    name="assignedEmployeeId"
-                    control={control}
-                    render={({ field }) => (
-                      <Select {...field} label="Assigned To" displayEmpty notched>
-                        <MenuItem value="">— Unassigned —</MenuItem>
-                        {filteredEmployees.map((e) => (
-                          <MenuItem key={e.id} value={e.id}>
-                            {e.displayName}
-                          </MenuItem>
-                        ))}
-                      </Select>
-                    )}
-                  />
-                </FormControl>
+              <Grid size={{ xs: 12 }}>
+                <Typography variant="caption" sx={{ mb: 0.5, display: 'block', fontWeight: 600 }}>
+                  Assigned To
+                </Typography>
+                <Controller
+                  name="assignedEmployeeId"
+                  control={control}
+                  render={({ field: { onChange, value } }) => {
+                    const selectedEmployee = activeEmployees.find((e) => e.id === value) || null;
+                    return (
+                      <Autocomplete
+                        options={sortedEmployees}
+                        getOptionLabel={(option) =>
+                          typeof option === 'string'
+                            ? option
+                            : option.displayName
+                            ? `${option.displayName} (${option.employeeCode})`
+                            : option.employeeCode || ''
+                        }
+                        isOptionEqualToValue={(option, val) => option.id === val?.id}
+                        value={selectedEmployee}
+                        onChange={(_, newValue) => {
+                          onChange(newValue ? newValue.id : '');
+                        }}
+                        renderInput={(params) => (
+                          <TextField
+                            {...params}
+                            size="small"
+                            placeholder="Search & Select Employee by Name or Code..."
+                            error={!!errors.assignedEmployeeId}
+                            helperText={errors.assignedEmployeeId?.message}
+                          />
+                        )}
+                        noOptionsText="No employees found"
+                      />
+                    );
+                  }}
+                />
               </Grid>
             </Grid>
 

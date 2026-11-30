@@ -36,6 +36,7 @@ import {
   FormControlLabel,
   Switch,
   DialogContentText,
+  Autocomplete,
 } from '@mui/material';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
@@ -56,7 +57,7 @@ import {
   useGetHolidays,
 } from '../services/projectService';
 import { useGetClients } from '../../clients/services/clientService';
-import { useGetEmployees, useGetDepartments } from '../../hr/services/hrService';
+import { useGetEmployees, useGetEmployeesLookup, useGetDepartments } from '../../hr/services/hrService';
 import { useGetCalendarSettings, useGetWorkingHours, useCalculateEndDate } from '../../master-data/services/calendarConfigService';
 import { parseError } from '../../../utils/api';
 // projectScheduler no longer needed here — end-date and capacity come from the backend
@@ -261,25 +262,13 @@ interface EditPartDialogProps {
 const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) => {
   const updatePart = useUpdatePart();
   const { data: clientsData } = useGetClients({ limit: 200 });
-  const { data: employeesData } = useGetEmployees({ limit: 200 });
+  const { data: managers = [] } = useGetEmployeesLookup();
   const { data: departmentsData } = useGetDepartments({ limit: 100 });
   const { data: holidays = [] } = useGetHolidays();
   const { data: calendarSettings } = useGetCalendarSettings();
 
   const clients = clientsData?.clients || [];
-  const managers = employeesData?.employees || [];
   const departments = departmentsData || [];
-
-  const currentUser = useAuthStore((s) => s.user);
-  const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin());
-
-  const filteredManagers = useMemo(() => {
-    if (isSuperAdmin) return managers;
-    const currentEmpId = currentUser?.employeeId;
-    return managers.filter(
-      (m) => m.id === currentEmpId || m.reportingManagerId === currentEmpId
-    );
-  }, [managers, isSuperAdmin, currentUser]);
 
   const {
     control,
@@ -489,23 +478,43 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
             </Grid>
 
             <Grid size={{ xs: 12, sm: 6 }}>
-              <FormControl fullWidth size="small">
-                <Typography variant="caption" sx={{ mb: 0.5, display: 'block', fontWeight: 600 }}>
-                  Project Manager
-                </Typography>
-                <Controller
-                  name="projectManagerId"
-                  control={control}
-                  render={({ field }) => (
-                    <Select {...field} displayEmpty>
-                      <MenuItem value="">-- Unassigned --</MenuItem>
-                      {filteredManagers.map((m) => (
-                        <MenuItem key={m.id} value={m.id}>{m.firstName} {m.lastName}</MenuItem>
-                      ))}
-                    </Select>
-                  )}
-                />
-              </FormControl>
+              <Typography variant="caption" sx={{ mb: 0.5, display: 'block', fontWeight: 600 }}>
+                Project Manager
+              </Typography>
+              <Controller
+                name="projectManagerId"
+                control={control}
+                render={({ field: { onChange, value } }) => {
+                  const selectedManager = managers.find((m) => m.id === value) || null;
+                  return (
+                    <Autocomplete
+                      options={managers}
+                      getOptionLabel={(option) =>
+                        typeof option === 'string'
+                          ? option
+                          : option.displayName
+                          ? `${option.displayName} (${option.employeeCode})`
+                          : option.employeeCode || ''
+                      }
+                      isOptionEqualToValue={(option, val) => option.id === val?.id}
+                      value={selectedManager}
+                      onChange={(_, newValue) => {
+                        onChange(newValue ? newValue.id : '');
+                      }}
+                      renderInput={(params) => (
+                        <TextField
+                          {...params}
+                          size="small"
+                          placeholder="Search & Select Project Manager..."
+                          error={!!errors.projectManagerId}
+                          helperText={errors.projectManagerId?.message}
+                        />
+                      )}
+                      noOptionsText="No employees found"
+                    />
+                  );
+                }}
+              />
             </Grid>
           </Grid>
 
@@ -1043,7 +1052,7 @@ export const PartListPage: React.FC = () => {
           onView={handleRowClick}
           onEdit={setEditingPart}
           onDelete={setDeletingPart}
-          canEdit={useAuthStore.getState().hasPermission('Projects', 'edit')}
+          canEdit={useAuthStore.getState().hasPermission('parts', 'edit')}
         />
       ),
     },
@@ -1081,7 +1090,7 @@ export const PartListPage: React.FC = () => {
             Flat registry of all engineering parts and work scopes
           </Typography>
         </Box>
-        {useAuthStore.getState().hasPermission('Projects', 'create') && (
+        {useAuthStore.getState().hasPermission('parts', 'create') && (
           <Button
             variant="contained"
             color="primary"

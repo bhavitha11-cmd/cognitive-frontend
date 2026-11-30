@@ -33,6 +33,7 @@ import {
   Select,
   TextField,
   FormHelperText,
+  Autocomplete,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
@@ -50,7 +51,7 @@ import {
   useDeleteProject,
 } from '../services/projectService';
 import { useGetClients } from '../../clients/services/clientService';
-import { useGetEmployees, useGetDepartments } from '../../hr/services/hrService';
+import { useGetEmployeesLookup, useGetDepartments } from '../../hr/services/hrService';
 import { parseError } from '../../../utils/api';
 import type { ParentProject } from '../types';
 import { useAuthStore } from '../../../store/useAuthStore';
@@ -192,23 +193,11 @@ interface EditProjectDialogProps {
 const EditProjectDialog: React.FC<EditProjectDialogProps> = ({ project, open, onClose }) => {
   const updateProject = useUpdateProject();
   const { data: clientsData } = useGetClients({ limit: 200 });
-  const { data: employeesData } = useGetEmployees({ limit: 200 });
+  const { data: managers = [] } = useGetEmployeesLookup();
   const { data: departmentsData } = useGetDepartments({ limit: 100 });
 
   const clients = clientsData?.clients || [];
-  const managers = employeesData?.employees || [];
   const departments = departmentsData || [];
-
-  const currentUser = useAuthStore((s) => s.user);
-  const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin());
-
-  const filteredManagers = useMemo(() => {
-    if (isSuperAdmin) return managers;
-    const currentEmpId = currentUser?.employeeId;
-    return managers.filter(
-      (m) => m.id === currentEmpId || m.reportingManagerId === currentEmpId
-    );
-  }, [managers, isSuperAdmin, currentUser]);
 
   const {
     control,
@@ -326,23 +315,43 @@ const EditProjectDialog: React.FC<EditProjectDialogProps> = ({ project, open, on
 
             {/* Project Manager */}
             <Grid size={{ xs: 12 }}>
-              <FormControl fullWidth size="small">
-                <Typography variant="caption" sx={{ mb: 0.5, display: 'block', fontWeight: 600 }}>
-                  Project Manager
-                </Typography>
-                <Controller
-                  name="projectManagerId"
-                  control={control}
-                  render={({ field }) => (
-                    <Select {...field} displayEmpty>
-                      <MenuItem value="">-- Unassigned --</MenuItem>
-                      {filteredManagers.map((m) => (
-                        <MenuItem key={m.id} value={m.id}>{m.firstName} {m.lastName}</MenuItem>
-                      ))}
-                    </Select>
-                  )}
-                />
-              </FormControl>
+              <Typography variant="caption" sx={{ mb: 0.5, display: 'block', fontWeight: 600 }}>
+                Project Manager
+              </Typography>
+              <Controller
+                name="projectManagerId"
+                control={control}
+                render={({ field: { onChange, value } }) => {
+                  const selectedManager = managers.find((m) => m.id === value) || null;
+                  return (
+                    <Autocomplete
+                      options={managers}
+                      getOptionLabel={(option) =>
+                        typeof option === 'string'
+                          ? option
+                          : option.displayName
+                          ? `${option.displayName} (${option.employeeCode})`
+                          : option.employeeCode || ''
+                      }
+                      isOptionEqualToValue={(option, val) => option.id === val?.id}
+                      value={selectedManager}
+                      onChange={(_, newValue) => {
+                        onChange(newValue ? newValue.id : '');
+                      }}
+                      renderInput={(params) => (
+                        <TextField
+                          {...params}
+                          size="small"
+                          placeholder="Search & Select Project Manager..."
+                          error={!!errors.projectManagerId}
+                          helperText={errors.projectManagerId?.message}
+                        />
+                      )}
+                      noOptionsText="No employees found"
+                    />
+                  );
+                }}
+              />
             </Grid>
 
             {/* Description */}
@@ -595,8 +604,8 @@ export const ProjectListPage: React.FC = () => {
           onView={handleRowClick}
           onEdit={setEditingProject}
           onDelete={setDeletingProject}
-          canEdit={useAuthStore.getState().hasPermission('Projects', 'edit')}
-          canDelete={useAuthStore.getState().hasPermission('Projects', 'delete') || useAuthStore.getState().hasPermission('Projects', 'activate')}
+          canEdit={useAuthStore.getState().hasPermission('projects', 'edit')}
+          canDelete={useAuthStore.getState().hasPermission('projects', 'delete') || useAuthStore.getState().hasPermission('projects', 'activate')}
         />
       ),
     },
@@ -608,6 +617,8 @@ export const ProjectListPage: React.FC = () => {
     value: c.id,
     label: c.name,
   }));
+
+  const canCreateProject = useAuthStore((s) => s.hasPermission('projects', 'create'));
 
   return (
     <Box sx={{ width: '100%' }}>
@@ -621,6 +632,16 @@ export const ProjectListPage: React.FC = () => {
             Engineering packages and client deliverables
           </Typography>
         </Box>
+        {canCreateProject && (
+          <Button
+            variant="contained"
+            color="primary"
+            startIcon={<AddIcon />}
+            onClick={() => navigate('/projects/create')}
+          >
+            Create Project
+          </Button>
+        )}
       </Box>
 
       {/* Filters */}
