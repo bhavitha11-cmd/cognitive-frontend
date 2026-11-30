@@ -34,10 +34,11 @@ import {
   useGetTasks,
 } from '../services/taskService';
 import { useGetParts, useGetHolidays } from '../../projects/services/projectService';
+import { useGetWorkingHours, useCalculateEndDate } from '../../master-data/services/calendarConfigService';
 import { useGetEmployeesLookup, useGetDepartmentsLookup, useGetTeamsLookup } from '../../hr/services/hrService';
 import type { TaskCreate } from '../types';
 import { parseError } from '../../../utils/api';
-import { calculateWorkingHours, calculateEndDate, isWeekend, formatDateString } from '../../../utils/projectScheduler';
+import { isWeekend, formatDateString } from '../../../utils/projectScheduler';
 import { TaskTitleDropdown } from '../../master-data/components/TaskTitleDropdown';
 
 // ==========================================
@@ -298,28 +299,24 @@ export const CreateTaskPage: React.FC = () => {
   // Fetch next available task code from server (bypasses RBAC, scans ALL tasks)
   const { data: nextCodeData } = useGetNextTaskCode(watchedProjectId);
 
-  // Auto-calculate Planned End Date when Start Date or Estimated Hours change
+  // Auto-calculate Planned End Date via backend when Start Date or Estimated Hours change
+  const { data: backendEndDate } = useCalculateEndDate(plannedStartDate, estimatedHours);
   useEffect(() => {
-    if (plannedStartDate && estimatedHours && estimatedHours > 0) {
-      const computedEndDate = calculateEndDate(plannedStartDate, estimatedHours, holidays);
-      setValue('plannedEndDate', computedEndDate, { shouldValidate: true });
+    if (backendEndDate) {
+      setValue('plannedEndDate', backendEndDate, { shouldValidate: true });
     }
-  }, [plannedStartDate, estimatedHours, holidays, setValue]);
+  }, [backendEndDate, setValue]);
 
-  // Calculate available capacity dynamically in real time
-  const availableCapacity = React.useMemo(() => {
-    if (plannedStartDate && plannedEndDate) {
-      return calculateWorkingHours(plannedStartDate, plannedEndDate, holidays);
-    }
-    return 0;
-  }, [plannedStartDate, plannedEndDate, holidays]);
+  // Capacity is computed by the backend (uses ERP calendar: weekends, weekly-off rules, active holidays)
+  const { data: availableCapacityRaw } = useGetWorkingHours(plannedStartDate, plannedEndDate);
+  const availableCapacity = availableCapacityRaw ?? 0;
 
-  // Only flag capacity exceeded when BOTH dates are provided — otherwise capacity is unknown
-  const isCapacityExceeded = !!(plannedStartDate && plannedEndDate && estimatedHours && estimatedHours > availableCapacity);
+  // Only flag capacity exceeded when BOTH dates are provided and capacity is loaded
+  const isCapacityExceeded = !!(plannedStartDate && plannedEndDate && estimatedHours && estimatedHours > availableCapacity && availableCapacity > 0);
 
   // Real-time capacity error handling
   useEffect(() => {
-    if (plannedStartDate && plannedEndDate && estimatedHours && estimatedHours > 0) {
+    if (plannedStartDate && plannedEndDate && estimatedHours && estimatedHours > 0 && availableCapacity > 0) {
       if (isCapacityExceeded) {
         setError('estimatedHours', {
           type: 'manual',
@@ -331,7 +328,7 @@ export const CreateTaskPage: React.FC = () => {
     } else {
       clearErrors('estimatedHours');
     }
-  }, [isCapacityExceeded, plannedStartDate, plannedEndDate, estimatedHours, setError, clearErrors]);
+  }, [isCapacityExceeded, plannedStartDate, plannedEndDate, estimatedHours, availableCapacity, setError, clearErrors]);
 
   // Real-time project end date constraint + past date validation
   const projectPlannedEndDate = projectDetails?.plannedEndDate ?? null;
@@ -417,15 +414,13 @@ export const CreateTaskPage: React.FC = () => {
   }, [isEditMode, nextCodeData, selectedPartNumber, watchedProjectId, setValue]);
 
   const onSubmit = async (data: TaskFormInputs) => {
-    if (data.plannedStartDate && data.plannedEndDate && data.estimatedHours) {
-      const capacity = calculateWorkingHours(data.plannedStartDate, data.plannedEndDate, holidays);
-      if (data.estimatedHours > capacity) {
-        setError('estimatedHours', {
-          type: 'manual',
-          message: 'Estimated hours exceed available working hours between selected dates.',
-        });
-        return;
-      }
+    // Block submit if capacity exceeded (validated live via useGetWorkingHours)
+    if (isCapacityExceeded) {
+      setError('estimatedHours', {
+        type: 'manual',
+        message: 'Estimated hours exceed available working hours between selected dates.',
+      });
+      return;
     }
 
     // Guard: no past dates in create mode

@@ -57,9 +57,9 @@ import {
 } from '../services/projectService';
 import { useGetClients } from '../../clients/services/clientService';
 import { useGetEmployees, useGetDepartments } from '../../hr/services/hrService';
-import { useGetCalendarSettings } from '../../master-data/services/calendarConfigService';
+import { useGetCalendarSettings, useGetWorkingHours, useCalculateEndDate } from '../../master-data/services/calendarConfigService';
 import { parseError } from '../../../utils/api';
-import { calculateWorkingHours, calculateEndDate } from '../../../utils/projectScheduler';
+// projectScheduler no longer needed here — end-date and capacity come from the backend
 import type { Project } from '../types';
 import { useAuthStore } from '../../../store/useAuthStore';
 
@@ -325,24 +325,26 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
   const numericEstimatedHours = Number(estimatedHours) || 0;
   const hasTasks = (part?.taskCount ?? 0) > 0;
 
-  const autoUpdateEndDate = (startDateStr: string | undefined, hoursValue: number) => {
-    if (!hasTasks && startDateStr && hoursValue > 0) {
-      const computedEndDate = calculateEndDate(startDateStr, hoursValue, holidays, calendarSettings);
-      setValue('plannedEndDate', computedEndDate, { shouldValidate: true });
-    }
-  };
-
-  const availableCapacity = useMemo(() => {
-    if (plannedStartDate && plannedEndDate) {
-      return calculateWorkingHours(plannedStartDate, plannedEndDate, holidays, calendarSettings);
-    }
-    return 0;
-  }, [plannedStartDate, plannedEndDate, holidays, calendarSettings]);
-
-  const isCapacityExceeded = !!(plannedStartDate && plannedEndDate) && numericEstimatedHours > availableCapacity;
+  // Auto-calculate end date from backend when start date or estimated hours change
+  const { data: backendEndDate } = useCalculateEndDate(
+    !hasTasks ? plannedStartDate : undefined,
+    !hasTasks ? numericEstimatedHours : undefined
+  );
 
   React.useEffect(() => {
-    if (plannedStartDate && plannedEndDate && numericEstimatedHours > 0) {
+    if (!hasTasks && backendEndDate) {
+      setValue('plannedEndDate', backendEndDate, { shouldValidate: true });
+    }
+  }, [backendEndDate, hasTasks, setValue]);
+
+  // Capacity is computed by the backend (uses ERP calendar: weekends, weekly-off rules, active holidays)
+  const { data: availableCapacityRaw } = useGetWorkingHours(plannedStartDate, plannedEndDate);
+  const availableCapacity = availableCapacityRaw ?? 0;
+
+  const isCapacityExceeded = !!(plannedStartDate && plannedEndDate) && numericEstimatedHours > availableCapacity && availableCapacity > 0;
+
+  React.useEffect(() => {
+    if (plannedStartDate && plannedEndDate && numericEstimatedHours > 0 && availableCapacity > 0) {
       if (isCapacityExceeded) {
         setError('estimatedHours', {
           type: 'manual',
@@ -354,26 +356,19 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
     } else {
       clearErrors('estimatedHours');
     }
-  }, [isCapacityExceeded, plannedStartDate, plannedEndDate, numericEstimatedHours, setError, clearErrors]);
+  }, [isCapacityExceeded, plannedStartDate, plannedEndDate, numericEstimatedHours, availableCapacity, setError, clearErrors]);
 
   const onSubmit = async (data: EditPartFormInputs) => {
     if (!part) return;
     const submittedEstimatedHours = Number(data.estimatedHours) || 0;
 
-    if (data.plannedStartDate && data.plannedEndDate) {
-      const capacity = calculateWorkingHours(
-        data.plannedStartDate,
-        data.plannedEndDate,
-        holidays,
-        calendarSettings
-      );
-      if (submittedEstimatedHours > capacity) {
-        setError('estimatedHours', {
-          type: 'manual',
-          message: 'Estimated hours exceed available working hours between selected dates.',
-        });
-        return;
-      }
+    // Capacity validated live via useGetWorkingHours; block submit if exceeded
+    if (isCapacityExceeded) {
+      setError('estimatedHours', {
+        type: 'manual',
+        message: 'Estimated hours exceed available working hours between selected dates.',
+      });
+      return;
     }
 
     try {
@@ -570,7 +565,6 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
                     {...field}
                     onChange={(e) => {
                       field.onChange(e);
-                      autoUpdateEndDate(e.target.value, numericEstimatedHours);
                     }}
                     type="date"
                     label="Planned Start Date"
@@ -610,7 +604,6 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
                     {...field}
                     onChange={(e) => {
                       field.onChange(e);
-                      autoUpdateEndDate(plannedStartDate, Number(e.target.value) || 0);
                     }}
                     type="number"
                     label="Estimated Hours *"

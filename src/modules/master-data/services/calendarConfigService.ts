@@ -336,3 +336,41 @@ export const useGetCalendarConfigEvents = (fromDate: string, toDate: string) => 
     },
   });
 };
+
+// ── Working Hours Hook (uses backend ERP calendar) ──────────────────────────
+
+export const useGetWorkingHours = (
+  startDate: string | undefined,
+  endDate: string | undefined
+) => {
+  return useQuery<number>({
+    queryKey: ['working-hours', startDate, endDate],
+    enabled: !!startDate && !!endDate,
+    queryFn: async () => {
+      const response = await api.get('/calendar/settings/working-hours', {
+        params: { start_date: startDate, end_date: endDate },
+      });
+      const raw = response.data?.data || response.data;
+      return typeof raw?.working_hours === 'number' ? raw.working_hours : 0;
+    },
+  });
+};
+
+// ── Calculate End Date Hook (uses backend ERP calendar) ─────────────────────
+
+export const useCalculateEndDate = (
+  startDate: string | undefined,
+  hours: number | undefined
+) => {
+  return useQuery<string | null>({
+    queryKey: ['calc-end-date', startDate, hours],
+    enabled: !!startDate && !!hours && hours > 0,
+    queryFn: async () => {
+      const response = await api.get('/calendar/end-date', {
+        params: { start: startDate, hours },
+      });
+      const raw = response.data?.data || response.data;
+      return raw?.end_date ?? null;
+    },
+  });
+};
