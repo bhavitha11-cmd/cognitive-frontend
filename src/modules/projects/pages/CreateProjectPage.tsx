@@ -35,6 +35,7 @@ import {
 } from '../services/projectService';
 import { useGetClientsLookup } from '../../clients/services/clientService';
 import { useGetEmployeesLookup, useGetDepartmentsLookup } from '../../hr/services/hrService';
+import { useGetCalendarSettings } from '../../master-data/services/calendarConfigService';
 import { parseError } from '../../../utils/api';
 import { calculateWorkingHours, calculateEndDate } from '../../../utils/projectScheduler';
 import { useAuthStore } from '../../../store/useAuthStore';
@@ -112,6 +113,7 @@ export const CreateProjectPage: React.FC = () => {
   const { data: managers = [] } = useGetEmployeesLookup();
   const { data: departments = [] } = useGetDepartmentsLookup();
   const { data: holidays = [] } = useGetHolidays();
+  const { data: calendarSettings } = useGetCalendarSettings();
 
   const projects = projectsData?.projects || [];
 
@@ -168,18 +170,18 @@ export const CreateProjectPage: React.FC = () => {
   // Auto-calculate Planned End Date when Start Date or Estimated Hours change
   useEffect(() => {
     if (plannedStartDate && estimatedHours > 0) {
-      const computedEndDate = calculateEndDate(plannedStartDate, estimatedHours, holidays);
+      const computedEndDate = calculateEndDate(plannedStartDate, estimatedHours, holidays, calendarSettings);
       setValue('plannedEndDate', computedEndDate, { shouldValidate: true });
     }
-  }, [plannedStartDate, estimatedHours, holidays, setValue]);
+  }, [plannedStartDate, estimatedHours, holidays, calendarSettings, setValue]);
 
   // Capacity calculation
   const availableCapacity = useMemo(() => {
     if (plannedStartDate && plannedEndDate) {
-      return calculateWorkingHours(plannedStartDate, plannedEndDate, holidays);
+      return calculateWorkingHours(plannedStartDate, plannedEndDate, holidays, calendarSettings);
     }
     return 0;
-  }, [plannedStartDate, plannedEndDate, holidays]);
+  }, [plannedStartDate, plannedEndDate, holidays, calendarSettings]);
 
   const isCapacityExceeded = !!(plannedStartDate && plannedEndDate) && estimatedHours > availableCapacity;
 
@@ -203,7 +205,7 @@ export const CreateProjectPage: React.FC = () => {
 
     // Double-check capacity
     if (data.plannedStartDate && data.plannedEndDate) {
-      const capacity = calculateWorkingHours(data.plannedStartDate, data.plannedEndDate, holidays);
+      const capacity = calculateWorkingHours(data.plannedStartDate, data.plannedEndDate, holidays, calendarSettings);
       if (data.estimatedHours > capacity) {
         setError('estimatedHours', {
           type: 'manual',

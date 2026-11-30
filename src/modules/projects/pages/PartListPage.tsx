@@ -57,6 +57,7 @@ import {
 } from '../services/projectService';
 import { useGetClients } from '../../clients/services/clientService';
 import { useGetEmployees, useGetDepartments } from '../../hr/services/hrService';
+import { useGetCalendarSettings } from '../../master-data/services/calendarConfigService';
 import { parseError } from '../../../utils/api';
 import { calculateWorkingHours, calculateEndDate } from '../../../utils/projectScheduler';
 import type { Project } from '../types';
@@ -263,6 +264,7 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
   const { data: employeesData } = useGetEmployees({ limit: 200 });
   const { data: departmentsData } = useGetDepartments({ limit: 100 });
   const { data: holidays = [] } = useGetHolidays();
+  const { data: calendarSettings } = useGetCalendarSettings();
 
   const clients = clientsData?.clients || [];
   const managers = employeesData?.employees || [];
@@ -320,26 +322,27 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
   const plannedStartDate = watch('plannedStartDate');
   const plannedEndDate = watch('plannedEndDate');
   const estimatedHours = watch('estimatedHours');
+  const numericEstimatedHours = Number(estimatedHours) || 0;
+  const hasTasks = (part?.taskCount ?? 0) > 0;
 
-  // Auto-calculate Planned End Date when Start Date or Estimated Hours change
-  React.useEffect(() => {
-    if (plannedStartDate && estimatedHours > 0) {
-      const computedEndDate = calculateEndDate(plannedStartDate, estimatedHours, holidays);
+  const autoUpdateEndDate = (startDateStr: string | undefined, hoursValue: number) => {
+    if (!hasTasks && startDateStr && hoursValue > 0) {
+      const computedEndDate = calculateEndDate(startDateStr, hoursValue, holidays, calendarSettings);
       setValue('plannedEndDate', computedEndDate, { shouldValidate: true });
     }
-  }, [plannedStartDate, estimatedHours, holidays, setValue]);
+  };
 
   const availableCapacity = useMemo(() => {
     if (plannedStartDate && plannedEndDate) {
-      return calculateWorkingHours(plannedStartDate, plannedEndDate, holidays);
+      return calculateWorkingHours(plannedStartDate, plannedEndDate, holidays, calendarSettings);
     }
     return 0;
-  }, [plannedStartDate, plannedEndDate, holidays]);
+  }, [plannedStartDate, plannedEndDate, holidays, calendarSettings]);
 
-  const isCapacityExceeded = !!(plannedStartDate && plannedEndDate) && estimatedHours > availableCapacity;
+  const isCapacityExceeded = !!(plannedStartDate && plannedEndDate) && numericEstimatedHours > availableCapacity;
 
   React.useEffect(() => {
-    if (plannedStartDate && plannedEndDate && estimatedHours > 0) {
+    if (plannedStartDate && plannedEndDate && numericEstimatedHours > 0) {
       if (isCapacityExceeded) {
         setError('estimatedHours', {
           type: 'manual',
@@ -351,14 +354,20 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
     } else {
       clearErrors('estimatedHours');
     }
-  }, [isCapacityExceeded, plannedStartDate, plannedEndDate, estimatedHours, setError, clearErrors]);
+  }, [isCapacityExceeded, plannedStartDate, plannedEndDate, numericEstimatedHours, setError, clearErrors]);
 
   const onSubmit = async (data: EditPartFormInputs) => {
     if (!part) return;
+    const submittedEstimatedHours = Number(data.estimatedHours) || 0;
 
     if (data.plannedStartDate && data.plannedEndDate) {
-      const capacity = calculateWorkingHours(data.plannedStartDate, data.plannedEndDate, holidays);
-      if (data.estimatedHours > capacity) {
+      const capacity = calculateWorkingHours(
+        data.plannedStartDate,
+        data.plannedEndDate,
+        holidays,
+        calendarSettings
+      );
+      if (submittedEstimatedHours > capacity) {
         setError('estimatedHours', {
           type: 'manual',
           message: 'Estimated hours exceed available working hours between selected dates.',
@@ -384,7 +393,7 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
           isBillable: data.isBillable,
           plannedStartDate: data.plannedStartDate || undefined,
           plannedEndDate: data.plannedEndDate || undefined,
-          estimatedHours: data.estimatedHours,
+          estimatedHours: hasTasks ? undefined : submittedEstimatedHours,
           contractHours: data.contractHours || undefined,
           invoiceStatus: data.invoiceStatus,
           tokForm: data.tokForm?.trim() || undefined,
@@ -559,6 +568,10 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
                 render={({ field }) => (
                   <TextField
                     {...field}
+                    onChange={(e) => {
+                      field.onChange(e);
+                      autoUpdateEndDate(e.target.value, numericEstimatedHours);
+                    }}
                     type="date"
                     label="Planned Start Date"
                     fullWidth
@@ -595,12 +608,22 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
                 render={({ field }) => (
                   <TextField
                     {...field}
+                    onChange={(e) => {
+                      field.onChange(e);
+                      autoUpdateEndDate(plannedStartDate, Number(e.target.value) || 0);
+                    }}
                     type="number"
                     label="Estimated Hours *"
                     fullWidth
                     size="small"
+                    disabled={hasTasks}
                     error={!!errors.estimatedHours}
-                    helperText={errors.estimatedHours?.message}
+                    helperText={
+                      errors.estimatedHours?.message ||
+                      (hasTasks
+                        ? `Auto-calculated from ${part?.taskCount} task(s). Update task hours to change.`
+                        : undefined)
+                    }
                   />
                 )}
               />
@@ -644,7 +667,7 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
                     color: isCapacityExceeded ? 'error.main' : 'success.main',
                   }}
                 >
-                  Available Capacity: {availableCapacity} Hours | Estimated Effort: {estimatedHours} Hours
+                  Available Capacity: {availableCapacity} Hours | Estimated Effort: {numericEstimatedHours} Hours
                 </Typography>
               </Grid>
             )}
