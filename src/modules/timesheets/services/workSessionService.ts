@@ -197,6 +197,8 @@ export const useCompleteSession = () => {
       queryClient.invalidateQueries({ queryKey: ['work-sessions'] });
       queryClient.invalidateQueries({ queryKey: ['time-entries'] });
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['parts'] });
+      queryClient.invalidateQueries({ queryKey: ['parent-projects'] });
     },
   });
 };

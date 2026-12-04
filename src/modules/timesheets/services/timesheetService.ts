@@ -139,6 +139,13 @@ export const useGetMyTimesheet = (dateFrom: string, dateTo: string) => {
   });
 };
 
+const invalidateTimeAndTaskQueries = (queryClient: ReturnType<typeof useQueryClient>) => {
+  queryClient.invalidateQueries({ queryKey: timeEntryKeys.all });
+  queryClient.invalidateQueries({ queryKey: ['tasks'] });
+  queryClient.invalidateQueries({ queryKey: ['parts'] });
+  queryClient.invalidateQueries({ queryKey: ['parent-projects'] });
+};
+
 export const useCreateTimeEntry = () => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -149,7 +156,7 @@ export const useCreateTimeEntry = () => {
       return mapBackendTimeEntryToFrontend(raw);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: timeEntryKeys.all });
+      invalidateTimeAndTaskQueries(queryClient);
     },
   });
 };
@@ -171,7 +178,7 @@ export const useUpdateTimeEntry = () => {
       return mapBackendTimeEntryToFrontend(raw);
     },
     onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({ queryKey: timeEntryKeys.all });
+      invalidateTimeAndTaskQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: timeEntryKeys.detail(variables.id) });
     },
   });
@@ -184,7 +191,7 @@ export const useDeleteTimeEntry = () => {
       await api.delete(`/time-entries/${id}`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: timeEntryKeys.all });
+      invalidateTimeAndTaskQueries(queryClient);
     },
   });
 };
@@ -198,7 +205,7 @@ export const useSubmitTimeEntry = () => {
       return mapBackendTimeEntryToFrontend(raw);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: timeEntryKeys.all });
+      invalidateTimeAndTaskQueries(queryClient);
     },
   });
 };
@@ -212,7 +219,7 @@ export const useApproveTimeEntry = () => {
       return mapBackendTimeEntryToFrontend(raw);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: timeEntryKeys.all });
+      invalidateTimeAndTaskQueries(queryClient);
     },
   });
 };
@@ -226,7 +233,7 @@ export const useRejectTimeEntry = () => {
       return mapBackendTimeEntryToFrontend(raw);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: timeEntryKeys.all });
+      invalidateTimeAndTaskQueries(queryClient);
     },
   });
 };

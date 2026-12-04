@@ -180,6 +180,9 @@ export const WeeklyTimesheetPage: React.FC = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['time-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['parts'] });
+      queryClient.invalidateQueries({ queryKey: ['parent-projects'] });
       refetchEntries();
       alert('Timesheet submitted successfully.');
     },
@@ -199,6 +202,9 @@ export const WeeklyTimesheetPage: React.FC = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['time-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['parts'] });
+      queryClient.invalidateQueries({ queryKey: ['parent-projects'] });
       refetchEntries();
       alert('Timesheet approved successfully.');
     },
@@ -219,6 +225,9 @@ export const WeeklyTimesheetPage: React.FC = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['time-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['parts'] });
+      queryClient.invalidateQueries({ queryKey: ['parent-projects'] });
       refetchEntries();
       setRejectDialogOpen(false);
       setRejectReason('');
