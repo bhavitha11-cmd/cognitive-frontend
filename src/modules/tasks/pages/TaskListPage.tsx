@@ -744,7 +744,7 @@ export const TaskListPage: React.FC = () => {
               <VisibilityIcon fontSize="small" />
             </IconButton>
           </Tooltip>
-          {useAuthStore.getState().hasPermission('Tasks', 'edit') && (
+          {useAuthStore.getState().hasPermission('tasks', 'edit') && (
             <Tooltip title="Edit Task">
               <IconButton
                 size="small"
@@ -757,7 +757,7 @@ export const TaskListPage: React.FC = () => {
               </IconButton>
             </Tooltip>
           )}
-          {useAuthStore.getState().hasPermission('Tasks', 'activate') && (
+          {useAuthStore.getState().hasPermission('tasks', 'activate') && (
             <Tooltip title={row.isActive ? 'Deactivate Task' : 'Activate Task'}>
               <IconButton
                 size="small"
@@ -788,7 +788,7 @@ export const TaskListPage: React.FC = () => {
             Manage part-level scope of work assignments
           </Typography>
         </Box>
-        {useAuthStore.getState().hasPermission('Tasks', 'create') && (
+        {useAuthStore.getState().hasPermission('tasks', 'create') && (
           <Button
             variant="contained"
             color="primary"

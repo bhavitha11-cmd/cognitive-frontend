@@ -145,11 +145,21 @@ const mapCalendarEvent = (e: any): CalendarEvent => ({
 
 export const useCanViewAnalytics = () =>
   useAuthStore((s) => {
-    const isSuperAdmin = s.roleCodes.some((c) =>
-      ['ADMIN', 'CEO', 'CHIEF_EXECUTIVE_OFFICER', 'ADMINISTRATOR'].includes(c)
-    );
-    if (isSuperAdmin) return true;
-    const perm = s.permissions.find((p) => p.module_name.toLowerCase() === 'analytics');
+    if (s.isSuperAdmin()) return true;
+    if (
+      s.hasPermission('Dashboard', 'view') ||
+      s.hasPermission('Analytics', 'view') ||
+      s.hasPermission('private_dashboard', 'view') ||
+      s.hasPermission('advanced_dashboard', 'view') ||
+      s.hasPermission('executive_dashboard', 'view') ||
+      s.hasPermission('team_leader_dashboard', 'view') ||
+      s.hasPermission('my_dashboard', 'view') ||
+      s.hasPermission('employee_performance', 'view') ||
+      s.hasPermission('employee_load_chart', 'view')
+    ) {
+      return true;
+    }
+    const perm = s.permissions.find((p) => p.module_name?.toLowerCase() === 'analytics' || p.module_name?.toLowerCase() === 'dashboard');
     return perm?.can_view ?? false;
   });
 
@@ -643,7 +653,7 @@ export const useGetPerformanceRankings = (departmentId?: string, teamId?: string
 };
 
 export const useGetPendingScheduleReviews = () => {
-  const enabled = useAuthStore((s) => s.hasPermission('Projects', 'view'));
+  const enabled = useAuthStore((s) => s.isSuperAdmin() || s.hasPermission('projects', 'view') || s.hasPermission('Projects', 'view') || s.hasPermission('Dashboard', 'view'));
   return useQuery({
     queryKey: ['dashboard', 'pending-schedule-reviews'],
     staleTime: 10000,

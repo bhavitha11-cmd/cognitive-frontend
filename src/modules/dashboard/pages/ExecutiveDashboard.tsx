@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import {
   Grid, Card, CardContent, Typography, Box, Divider, Button,
   Select, MenuItem, FormControl, InputLabel, Tabs, Tab,
-  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Chip
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Chip, TextField
 } from '@mui/material';
 import FolderIcon from '@mui/icons-material/Folder';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
@@ -69,12 +69,16 @@ export const ExecutiveDashboard: React.FC = () => {
     const yearStart = `${today.getFullYear()}-01-01`;
     const yearEnd = `${today.getFullYear()}-12-31`;
     options.push({ label: `Year ${today.getFullYear()}`, value: 'this_year', from: yearStart, to: yearEnd });
+    options.push({ label: 'Custom Range...', value: 'custom', from: '', to: '' });
     return options;
   }, []);
 
+  const [customFromDate, setCustomFromDate] = useState<string>('');
+  const [customToDate, setCustomToDate] = useState<string>('');
+
   const activePeriod = monthOptions.find((o) => o.value === selectedPeriod) ?? monthOptions[0];
-  const fromDate = activePeriod.from;
-  const toDate = activePeriod.to;
+  const fromDate = selectedPeriod === 'custom' ? customFromDate : activePeriod.from;
+  const toDate = selectedPeriod === 'custom' ? customToDate : activePeriod.to;
 
   // ── Reference Lookups ────────────────────────────────────────────────────────
   const { data: departments = [] } = useGetDepartmentsLookup();
@@ -196,7 +200,7 @@ export const ExecutiveDashboard: React.FC = () => {
                   '& .MuiSelect-icon': { color: '#94a3b8' },
                   '& .MuiOutlinedInput-notchedOutline': { border: 'none' },
                 }}
-                MenuProps={{ PaperProps: { sx: { bgcolor: '#161f30', color: '#ffffff', maxHeight: 280 } } }}
+                MenuProps={{ PaperProps: { sx: { bgcolor: '#161f30', color: '#ffffff', maxHeight: 320 } } }}
               >
                 {monthOptions.map((opt) => (
                   <MenuItem key={opt.value} value={opt.value} sx={{ fontSize: '0.875rem' }}>
@@ -205,6 +209,45 @@ export const ExecutiveDashboard: React.FC = () => {
                 ))}
               </Select>
             </FormControl>
+
+            {selectedPeriod === 'custom' && (
+              <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                <TextField
+                  type="date"
+                  size="small"
+                  label="From"
+                  value={customFromDate}
+                  onChange={(e) => setCustomFromDate(e.target.value)}
+                  SlotProps={{ inputLabel: { shrink: true } }}
+                  sx={{
+                    bgcolor: '#161f30',
+                    borderRadius: 1,
+                    width: 140,
+                    input: { color: '#ffffff', fontSize: '0.8125rem' },
+                    label: { color: '#94a3b8', fontSize: '0.8125rem' },
+                    '& .MuiOutlinedInput-notchedOutline': { borderColor: '#222d4a' },
+                    '& .MuiOutlinedInput-root': { color: '#ffffff' }
+                  }}
+                />
+                <TextField
+                  type="date"
+                  size="small"
+                  label="To"
+                  value={customToDate}
+                  onChange={(e) => setCustomToDate(e.target.value)}
+                  SlotProps={{ inputLabel: { shrink: true } }}
+                  sx={{
+                    bgcolor: '#161f30',
+                    borderRadius: 1,
+                    width: 140,
+                    input: { color: '#ffffff', fontSize: '0.8125rem' },
+                    label: { color: '#94a3b8', fontSize: '0.8125rem' },
+                    '& .MuiOutlinedInput-notchedOutline': { borderColor: '#222d4a' },
+                    '& .MuiOutlinedInput-root': { color: '#ffffff' }
+                  }}
+                />
+              </Box>
+            )}
 
             {/* Department Cascade Filter */}
             <FormControl size="small" sx={{ minWidth: 160 }}>

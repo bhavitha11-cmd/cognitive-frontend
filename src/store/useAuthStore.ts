@@ -103,28 +103,6 @@ export const useAuthStore = create<AuthState>()(
         // Super admins have all permissions
         if (state.isSuperAdmin()) return true;
 
-        // Legacy module name mappings
-        const LEGACY_MODULE_MAP: Record<string, string> = {
-          'HR': 'employees',
-          'Clients': 'clients',
-          'Finance': 'settings',
-          'Projects': 'projects',
-          'Inventory': 'settings',
-          'Settings': 'settings',
-          'Reports': 'reports',
-          'Timesheets': 'work_center',
-          'Tasks': 'tasks',
-          'Attendance': 'attendance',
-          'Leave': 'my_leaves',
-          'Analytics': 'advanced_dashboard',
-          'Dashboard': 'my_dashboard',
-          'CalendarSettings': 'calendar_configuration',
-          'TaskTemplate': 'task_title_library',
-          'Productivity': 'work_center',
-        };
-
-        const targetKey = LEGACY_MODULE_MAP[moduleOrFeature] || moduleOrFeature;
-        
         // Normalize action to scope field
         const ACTION_MAP: Record<string, string> = {
           'can_view': 'view_scope',
@@ -140,14 +118,77 @@ export const useAuthStore = create<AuthState>()(
         };
         const scopeField = ACTION_MAP[action] || 'view_scope';
 
-        // Scan module permissions for a matching feature
+        // 1. Direct feature_key match across any module
         for (const mod of state.modulePermissions) {
           const feature = mod.features.find(
-            (f) => f.feature_key.toLowerCase() === targetKey.toLowerCase()
+            (f) => f.feature_key.toLowerCase() === moduleOrFeature.toLowerCase()
           );
           if (feature) {
             const scope = (feature as any)[scopeField];
             return scope && scope !== 'NONE';
+          }
+        }
+
+        // 2. Alias mapping to primary feature key
+        const LEGACY_MODULE_MAP: Record<string, string> = {
+          'HR': 'employees',
+          'Clients': 'clients',
+          'Finance': 'settings',
+          'Projects': 'projects',
+          'Parts': 'parts',
+          'Inventory': 'settings',
+          'Settings': 'settings',
+          'Reports': 'reports',
+          'Timesheets': 'work_center',
+          'Tasks': 'tasks',
+          'Attendance': 'attendance',
+          'Leave': 'my_leaves',
+          'Analytics': 'advanced_dashboard',
+          'Dashboard': 'my_dashboard',
+          'CalendarSettings': 'calendar_configuration',
+          'TaskTemplate': 'task_title_library',
+          'Productivity': 'work_center',
+        };
+
+        const targetKey = LEGACY_MODULE_MAP[moduleOrFeature];
+        if (targetKey) {
+          for (const mod of state.modulePermissions) {
+            const feature = mod.features.find(
+              (f) => f.feature_key.toLowerCase() === targetKey.toLowerCase()
+            );
+            if (feature) {
+              const scope = (feature as any)[scopeField];
+              return scope && scope !== 'NONE';
+            }
+          }
+        }
+
+        // 3. For 'view' action only on parent module keys (e.g. 'hr', 'projects'), check if ANY feature grants view
+        if (scopeField === 'view_scope') {
+          const MODULE_KEY_MAP: Record<string, string> = {
+            'HR': 'hr',
+            'Clients': 'clients',
+            'Finance': 'settings',
+            'Projects': 'projects',
+            'Inventory': 'settings',
+            'Settings': 'settings',
+            'Reports': 'reports',
+            'Timesheets': 'timesheets',
+            'Tasks': 'tasks',
+            'Attendance': 'timesheets',
+            'Leave': 'timesheets',
+            'Analytics': 'dashboard',
+            'Dashboard': 'dashboard',
+          };
+          const targetModuleKey = (MODULE_KEY_MAP[moduleOrFeature] || moduleOrFeature).toLowerCase();
+          for (const mod of state.modulePermissions) {
+            if (mod.module_key.toLowerCase() === targetModuleKey) {
+              const hasAnyViewAccess = mod.features.some((f) => {
+                const scope = (f as any).view_scope;
+                return scope && scope !== 'NONE';
+              });
+              if (hasAnyViewAccess) return true;
+            }
           }
         }
 

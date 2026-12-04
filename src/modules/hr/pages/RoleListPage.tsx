@@ -12,8 +12,13 @@ import { StatusBadge } from '../../../components/StatusBadge';
 import { FormModal } from '../../../components/FormModal';
 import { RoleForm } from '../components/RoleForm';
 import type { Role } from '../types';
+import { useAuthStore } from '../../../store/useAuthStore';
 
 export const RoleListPage: React.FC = () => {
+  const hasPermission = useAuthStore((s) => s.hasPermission);
+  const canCreate = hasPermission('roles', 'create');
+  const canEdit = hasPermission('roles', 'edit');
+
   const query = useGetRoles();
   const createMut = useCreateRole();
   const updateMut = useUpdateRole();
@@ -204,16 +209,18 @@ export const RoleListPage: React.FC = () => {
       align: 'right',
       render: (row) => (
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.5 }}>
-          <IconButton
-            size="small"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              handleOpenEditModal(row);
-            }}
-            sx={{ color: 'text.secondary' }}
-          >
-            <EditIcon fontSize="small" />
-          </IconButton>
+          {canEdit && (
+            <IconButton
+              size="small"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                handleOpenEditModal(row);
+              }}
+              sx={{ color: 'text.secondary' }}
+            >
+              <EditIcon fontSize="small" />
+            </IconButton>
+          )}
         </Box>
       ),
     },
@@ -242,18 +249,20 @@ export const RoleListPage: React.FC = () => {
         <Typography variant="h5" sx={{ fontWeight: 700 }}>
           Roles Management
         </Typography>
-        <Button
-          variant="contained"
-          color="primary"
-          startIcon={<AddIcon />}
-          onClick={(e) => {
-            e.currentTarget.blur();
-            handleOpenCreateModal();
-          }}
-          size="small"
-        >
-          Add Role
-        </Button>
+        {canCreate && (
+          <Button
+            variant="contained"
+            color="primary"
+            startIcon={<AddIcon />}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              handleOpenCreateModal();
+            }}
+            size="small"
+          >
+            Add Role
+          </Button>
+        )}
       </Box>
 
       {/* Filter toolbar */}

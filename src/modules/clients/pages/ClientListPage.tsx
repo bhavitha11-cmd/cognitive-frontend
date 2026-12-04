@@ -40,6 +40,7 @@ import {
 } from '../services/clientService';
 import type { Client, ClientCreate, ClientUpdate } from '../types';
 import { COUNTRIES, getCountryByName, validatePhoneNumber } from '../../../utils/countries';
+import { useAuthStore } from '../../../store/useAuthStore';
 
 // ==========================================
 // HELPERS
@@ -831,6 +832,10 @@ const ClientFormContent: React.FC<ClientFormProps> = ({ isEdit, defaultValues, o
 // ==========================================
 
 export const ClientListPage: React.FC = () => {
+  const hasPermission = useAuthStore((s) => s.hasPermission);
+  const canCreate = hasPermission('clients', 'create');
+  const canEdit = hasPermission('clients', 'edit');
+
   // Pagination
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -1128,16 +1133,18 @@ export const ClientListPage: React.FC = () => {
       align: 'right',
       render: (row) => (
         <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
-          <IconButton
-            size="small"
-            sx={{ color: 'text.secondary' }}
-            onClick={(e) => {
-              e.stopPropagation();
-              handleOpenEdit(row);
-            }}
-          >
-            <EditIcon fontSize="small" />
-          </IconButton>
+          {canEdit && (
+            <IconButton
+              size="small"
+              sx={{ color: 'text.secondary' }}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleOpenEdit(row);
+              }}
+            >
+              <EditIcon fontSize="small" />
+            </IconButton>
+          )}
         </Stack>
       ),
     },
@@ -1157,9 +1164,11 @@ export const ClientListPage: React.FC = () => {
             Manage client accounts and contact details
           </Typography>
         </Box>
-        <Button variant="contained" color="primary" startIcon={<AddIcon />} onClick={handleOpenAdd}>
-          Add Client
-        </Button>
+        {canCreate && (
+          <Button variant="contained" color="primary" startIcon={<AddIcon />} onClick={handleOpenAdd}>
+            Add Client
+          </Button>
+        )}
       </Box>
 
       {/* Search + Filters */}

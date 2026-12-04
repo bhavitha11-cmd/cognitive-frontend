@@ -41,6 +41,7 @@ import type { Designation } from '../types';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
+import { useAuthStore } from '../../../store/useAuthStore';
 
 const designationSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -191,6 +192,11 @@ const DesignationForm: React.FC<DesignationFormProps> = ({ initialValues, formId
 };
 
 export const DesignationListPage: React.FC = () => {
+  const hasPermission = useAuthStore((s) => s.hasPermission);
+  const canCreate = hasPermission('departments', 'create');
+  const canEdit = hasPermission('departments', 'edit');
+  const canDelete = hasPermission('departments', 'delete');
+
   useGetDepartments();
 
   const { data: designations = [], isLoading, isError } = useGetDesignations();
@@ -365,12 +371,16 @@ export const DesignationListPage: React.FC = () => {
       align: 'right',
       render: (row) => (
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.5 }}>
-          <IconButton size="small" onClick={(e) => handleOpenEdit(row, e)} sx={{ color: 'text.secondary' }}>
-            <EditIcon fontSize="small" />
-          </IconButton>
-          <IconButton size="small" onClick={(e) => { e.stopPropagation(); setDeletingId(row.id); }} sx={{ color: 'error.main' }}>
-            <DeleteIcon fontSize="small" />
-          </IconButton>
+          {canEdit && (
+            <IconButton size="small" onClick={(e) => handleOpenEdit(row, e)} sx={{ color: 'text.secondary' }}>
+              <EditIcon fontSize="small" />
+            </IconButton>
+          )}
+          {canDelete && (
+            <IconButton size="small" onClick={(e) => { e.stopPropagation(); setDeletingId(row.id); }} sx={{ color: 'error.main' }}>
+              <DeleteIcon fontSize="small" />
+            </IconButton>
+          )}
         </Box>
       ),
     },
@@ -407,9 +417,11 @@ export const DesignationListPage: React.FC = () => {
         <Typography variant="h5" sx={{ fontWeight: 700 }}>
           Designation Management
         </Typography>
-        <Button variant="contained" color="primary" startIcon={<AddIcon />} size="small" onClick={handleOpenCreate}>
-          Add Designation
-        </Button>
+        {canCreate && (
+          <Button variant="contained" color="primary" startIcon={<AddIcon />} size="small" onClick={handleOpenCreate}>
+            Add Designation
+          </Button>
+        )}
       </Box>
 
       <Card sx={{ p: 2, mb: 3 }}>

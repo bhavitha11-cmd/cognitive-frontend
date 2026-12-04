@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import {
   Grid, Card, CardContent, Typography, Box, Divider, Button,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Avatar,
-  Select, MenuItem, FormControl
+  Select, MenuItem, FormControl, TextField
 } from '@mui/material';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import TrendingUpIcon from '@mui/icons-material/TrendingUp';
@@ -35,13 +35,17 @@ export const EmployeeDashboard: React.FC = () => {
         : d.toLocaleString('default', { month: 'long', year: 'numeric' });
       opts.push({ label, value: from, from, to });
     }
+    opts.push({ label: 'Custom Range...', value: 'custom', from: '', to: '' });
     return opts;
   }, []);
 
   const [selectedPeriod, setSelectedPeriod] = useState<string>(monthOptions[0]?.value ?? '');
-  const activePeriod = monthOptions.find((o) => o.value === selectedPeriod) ?? monthOptions[0];
-  const fromDate = activePeriod?.from;
-  const toDate = activePeriod?.to;
+  const [customFromDate, setCustomFromDate] = useState<string>('');
+  const [customToDate, setCustomToDate] = useState<string>('');
+
+  const activePeriod = monthOptions.find((o) => o.value === selectedPeriod);
+  const fromDate = selectedPeriod === 'custom' ? customFromDate : activePeriod?.from;
+  const toDate = selectedPeriod === 'custom' ? customToDate : activePeriod?.to;
 
   const { data: summary, isLoading: summaryLoading, refetch: refetchSummary } = useGetEmployeeSummary(fromDate, toDate);
   const { data: charts, refetch: refetchCharts } = useGetEmployeeCharts(fromDate, toDate);
@@ -107,7 +111,7 @@ export const EmployeeDashboard: React.FC = () => {
               <Typography variant="caption" sx={{ color: '#94a3b8' }}>Track, Analyze and Improve Employee Performance</Typography>
             </Box>
           </Grid>
-          <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', gap: 1.5, justifyContent: 'flex-end', alignItems: 'center' }}>
+          <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', gap: 1.5, justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap' }}>
             <FormControl size="small" sx={{ minWidth: 200 }}>
               <Select
                 value={selectedPeriod}
@@ -119,15 +123,55 @@ export const EmployeeDashboard: React.FC = () => {
                   '& .MuiSelect-icon': { color: '#94a3b8' },
                   '& .MuiOutlinedInput-notchedOutline': { border: 'none' },
                 }}
-                MenuProps={{ PaperProps: { sx: { bgcolor: '#161f30', color: '#ffffff', maxHeight: 280 } } }}
+                MenuProps={{ PaperProps: { sx: { bgcolor: '#161f30', color: '#ffffff', maxHeight: 320 } } }}
               >
                 {monthOptions.map((opt) => (
-                  <MenuItem key={opt.value} value={opt.value} sx={{ fontSize: '0.875rem' }}>
+                  <MenuItem key={opt.value || 'custom'} value={opt.value} sx={{ fontSize: '0.875rem' }}>
                     {opt.label}
                   </MenuItem>
                 ))}
               </Select>
             </FormControl>
+
+            {selectedPeriod === 'custom' && (
+              <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                <TextField
+                  type="date"
+                  size="small"
+                  label="From"
+                  value={customFromDate}
+                  onChange={(e) => setCustomFromDate(e.target.value)}
+                  SlotProps={{ inputLabel: { shrink: true } }}
+                  sx={{
+                    bgcolor: '#161f30',
+                    borderRadius: 1,
+                    width: 140,
+                    input: { color: '#ffffff', fontSize: '0.8125rem' },
+                    label: { color: '#94a3b8', fontSize: '0.8125rem' },
+                    '& .MuiOutlinedInput-notchedOutline': { borderColor: '#222d4a' },
+                    '& .MuiOutlinedInput-root': { color: '#ffffff' }
+                  }}
+                />
+                <TextField
+                  type="date"
+                  size="small"
+                  label="To"
+                  value={customToDate}
+                  onChange={(e) => setCustomToDate(e.target.value)}
+                  SlotProps={{ inputLabel: { shrink: true } }}
+                  sx={{
+                    bgcolor: '#161f30',
+                    borderRadius: 1,
+                    width: 140,
+                    input: { color: '#ffffff', fontSize: '0.8125rem' },
+                    label: { color: '#94a3b8', fontSize: '0.8125rem' },
+                    '& .MuiOutlinedInput-notchedOutline': { borderColor: '#222d4a' },
+                    '& .MuiOutlinedInput-root': { color: '#ffffff' }
+                  }}
+                />
+              </Box>
+            )}
+
             <Button variant="outlined" size="small" sx={{ borderColor: '#1d243a', color: '#ffffff' }} onClick={handleRefreshData}>
               Refresh Stats
             </Button>

@@ -4,6 +4,32 @@ import { MainLayout } from '../layouts/MainLayout';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { DashboardSkeleton, TableSkeleton, FormSkeleton } from '../components/LoadingSkeleton';
 import { ProtectedRoute } from '../components/ProtectedRoute';
+import { useAuthStore } from '../store/useAuthStore';
+
+const HRIndexRedirect: React.FC = () => {
+  const hasPermission = useAuthStore((s) => s.hasPermission);
+  const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin());
+
+  if (isSuperAdmin || hasPermission('employees', 'view')) {
+    return <Navigate to="/hr/employees" replace />;
+  }
+  if (hasPermission('roles', 'view')) {
+    return <Navigate to="/hr/roles" replace />;
+  }
+  if (hasPermission('departments', 'view')) {
+    return <Navigate to="/hr/departments" replace />;
+  }
+  if (hasPermission('teams', 'view')) {
+    return <Navigate to="/hr/teams" replace />;
+  }
+  if (hasPermission('org_chart', 'view')) {
+    return <Navigate to="/hr/organization-chart" replace />;
+  }
+  if (hasPermission('audit_logs', 'view')) {
+    return <Navigate to="/hr/audit-logs" replace />;
+  }
+  return <Navigate to="/hr/employees" replace />;
+};
 
 // Reusable Lazy Loading Wrapper
 const lazyLoad = (
@@ -252,10 +278,11 @@ export const router = createBrowserRouter([
         children: [
           {
             path: '',
-            element: <Navigate to="/hr/employees" replace />,
+            element: <HRIndexRedirect />,
           },
           {
             path: 'employees',
+            element: <ProtectedRoute module="employees" action="view" />,
             children: [
               {
                 path: '',
@@ -270,7 +297,7 @@ export const router = createBrowserRouter([
           {
             path: 'roles',
             element: (
-              <ProtectedRoute module="HR" action="edit">
+              <ProtectedRoute module="roles" action="view">
                 {lazyLoad(() => import('../modules/hr/pages/RoleListPage'), 'table')}
               </ProtectedRoute>
             ),
@@ -278,7 +305,7 @@ export const router = createBrowserRouter([
           {
             path: 'departments',
             element: (
-              <ProtectedRoute module="HR" action="edit">
+              <ProtectedRoute module="departments" action="view">
                 {lazyLoad(() => import('../modules/hr/pages/DepartmentListPage'), 'table')}
               </ProtectedRoute>
             ),
@@ -286,34 +313,50 @@ export const router = createBrowserRouter([
           {
             path: 'teams',
             element: (
-              <ProtectedRoute module="HR" action="edit">
+              <ProtectedRoute module="teams" action="view">
                 {lazyLoad(() => import('../modules/hr/pages/TeamListPage'), 'table')}
               </ProtectedRoute>
             ),
           },
           {
             path: 'organization-chart',
-            element: lazyLoad(() => import('../modules/hr/pages/OrganizationChartPage'), 'dashboard'),
+            element: (
+              <ProtectedRoute module="org_chart" action="view">
+                {lazyLoad(() => import('../modules/hr/pages/OrganizationChartPage'), 'dashboard')}
+              </ProtectedRoute>
+            ),
           },
           {
             path: 'offboarding',
-            element: lazyLoad(() => import('../modules/hr/pages/OffboardingWizard'), 'form'),
+            element: (
+              <ProtectedRoute module="offboarding" action="view">
+                {lazyLoad(() => import('../modules/hr/pages/OffboardingWizard'), 'form')}
+              </ProtectedRoute>
+            ),
           },
           {
             path: 'audit-logs',
             element: (
-              <ProtectedRoute module="HR" action="edit">
+              <ProtectedRoute module="audit_logs" action="view">
                 {lazyLoad(() => import('../modules/hr/pages/AuditLogPage'), 'table')}
               </ProtectedRoute>
             ),
           },
           {
             path: 'designations',
-            element: lazyLoad(() => import('../modules/hr/pages/DesignationListPage'), 'table'),
+            element: (
+              <ProtectedRoute module="departments" action="view">
+                {lazyLoad(() => import('../modules/hr/pages/DesignationListPage'), 'table')}
+              </ProtectedRoute>
+            ),
           },
           {
             path: 'attendance-settings',
-            element: lazyLoad(() => import('../modules/hr/pages/AttendanceSettingsPage'), 'form'),
+            element: (
+              <ProtectedRoute module="attendance_settings" action="view">
+                {lazyLoad(() => import('../modules/hr/pages/AttendanceSettingsPage'), 'form')}
+              </ProtectedRoute>
+            ),
           },
         ],
       },

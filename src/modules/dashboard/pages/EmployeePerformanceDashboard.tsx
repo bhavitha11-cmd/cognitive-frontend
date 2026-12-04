@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import {
   Grid, Card, CardContent, Typography, Box, Divider, Button,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, LinearProgress,
-  Select, MenuItem, FormControl
+  Select, MenuItem, FormControl, TextField
 } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
@@ -41,16 +41,19 @@ export const EmployeePerformanceDashboard: React.FC = () => {
         : d.toLocaleString('default', { month: 'long', year: 'numeric' });
       opts.push({ label, value: from, from, to });
     }
+    opts.push({ label: 'Custom Range...', value: 'custom', from: '', to: '' });
     return opts;
   }, []);
 
   const [selectedMonth, setSelectedMonth] = useState<string>('');
+  const [customFromDate, setCustomFromDate] = useState<string>('');
+  const [customToDate, setCustomToDate] = useState<string>('');
   const [departmentId, setDepartmentId] = useState<string>('');
   const [teamId, setTeamId] = useState<string>('');
 
   const activePeriod = monthOptions.find((o) => o.value === selectedMonth);
-  const fromDate = activePeriod?.from || '';
-  const toDate = activePeriod?.to || '';
+  const fromDate = selectedMonth === 'custom' ? customFromDate : (activePeriod?.from || '');
+  const toDate = selectedMonth === 'custom' ? customToDate : (activePeriod?.to || '');
 
   // ── Department & Team lookups ──────────────────────────────────────────
   const { data: departments = [] } = useGetDepartmentsLookup();
@@ -229,15 +232,54 @@ export const EmployeePerformanceDashboard: React.FC = () => {
                   '& .MuiSelect-icon': { color: '#94a3b8' },
                   '& .MuiOutlinedInput-notchedOutline': { border: 'none' },
                 }}
-                MenuProps={{ PaperProps: { sx: { bgcolor: '#161f30', color: '#ffffff', maxHeight: 280 } } }}
+                MenuProps={{ PaperProps: { sx: { bgcolor: '#161f30', color: '#ffffff', maxHeight: 320 } } }}
               >
                 {monthOptions.map((opt) => (
-                  <MenuItem key={opt.value || 'all'} value={opt.value} sx={{ fontSize: '0.875rem' }}>
+                  <MenuItem key={opt.value || 'custom'} value={opt.value} sx={{ fontSize: '0.875rem' }}>
                     {opt.label}
                   </MenuItem>
                 ))}
               </Select>
             </FormControl>
+
+            {selectedMonth === 'custom' && (
+              <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                <TextField
+                  type="date"
+                  size="small"
+                  label="From"
+                  value={customFromDate}
+                  onChange={(e) => setCustomFromDate(e.target.value)}
+                  SlotProps={{ inputLabel: { shrink: true } }}
+                  sx={{
+                    bgcolor: '#161f30',
+                    borderRadius: 1,
+                    width: 140,
+                    input: { color: '#ffffff', fontSize: '0.8125rem' },
+                    label: { color: '#94a3b8', fontSize: '0.8125rem' },
+                    '& .MuiOutlinedInput-notchedOutline': { borderColor: '#222d4a' },
+                    '& .MuiOutlinedInput-root': { color: '#ffffff' }
+                  }}
+                />
+                <TextField
+                  type="date"
+                  size="small"
+                  label="To"
+                  value={customToDate}
+                  onChange={(e) => setCustomToDate(e.target.value)}
+                  SlotProps={{ inputLabel: { shrink: true } }}
+                  sx={{
+                    bgcolor: '#161f30',
+                    borderRadius: 1,
+                    width: 140,
+                    input: { color: '#ffffff', fontSize: '0.8125rem' },
+                    label: { color: '#94a3b8', fontSize: '0.8125rem' },
+                    '& .MuiOutlinedInput-notchedOutline': { borderColor: '#222d4a' },
+                    '& .MuiOutlinedInput-root': { color: '#ffffff' }
+                  }}
+                />
+              </Box>
+            )}
 
             {/* Department Filter */}
             <FormControl size="small" sx={{ minWidth: 160 }}>

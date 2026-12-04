@@ -12,8 +12,13 @@ import { FormModal } from '../../../components/FormModal';
 import { TeamForm } from '../components/TeamForm';
 import { parseError } from '../../../utils/api';
 import type { Team } from '../types';
+import { useAuthStore } from '../../../store/useAuthStore';
 
 export const TeamListPage: React.FC = () => {
+  const hasPermission = useAuthStore((s) => s.hasPermission);
+  const canCreate = hasPermission('teams', 'create');
+  const canEdit = hasPermission('teams', 'edit');
+
   const query = useGetTeams();
   const createMut = useCreateTeam();
   const updateMut = useUpdateTeam();
@@ -195,16 +200,18 @@ export const TeamListPage: React.FC = () => {
       align: 'right',
       render: (row) => (
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.5 }}>
-          <IconButton
-            size="small"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              handleOpenEditModal(row);
-            }}
-            sx={{ color: 'text.secondary' }}
-          >
-            <EditIcon fontSize="small" />
-          </IconButton>
+          {canEdit && (
+            <IconButton
+              size="small"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                handleOpenEditModal(row);
+              }}
+              sx={{ color: 'text.secondary' }}
+            >
+              <EditIcon fontSize="small" />
+            </IconButton>
+          )}
         </Box>
       ),
     },
@@ -218,15 +225,17 @@ export const TeamListPage: React.FC = () => {
         <Typography variant="h5" sx={{ fontWeight: 700 }}>
           Teams Management
         </Typography>
-        <Button
-          variant="contained"
-          color="primary"
-          startIcon={<AddIcon />}
-          onClick={(e) => { e.currentTarget.blur(); handleOpenCreateModal(); }}
-          size="small"
-        >
-          Add Team
-        </Button>
+        {canCreate && (
+          <Button
+            variant="contained"
+            color="primary"
+            startIcon={<AddIcon />}
+            onClick={(e) => { e.currentTarget.blur(); handleOpenCreateModal(); }}
+            size="small"
+          >
+            Add Team
+          </Button>
+        )}
       </Box>
 
       <Card sx={{ p: 2, mb: 3 }}>

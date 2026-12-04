@@ -39,8 +39,14 @@ import { EmptyState } from '../../../components/EmptyState';
 import { TaskTemplateForm, FORM_ID } from '../components/TaskTemplateForm';
 import { parseError } from '../../../utils/api';
 import type { TaskTemplate } from '../types';
+import { useAuthStore } from '../../../store/useAuthStore';
 
 export const TaskTemplateListPage: React.FC = () => {
+  const hasPermission = useAuthStore((s) => s.hasPermission);
+  const canCreate = hasPermission('task_title_library', 'create');
+  const canEdit = hasPermission('task_title_library', 'edit');
+  const canDelete = hasPermission('task_title_library', 'delete');
+
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchQuery, setSearchQuery] = useState('');
@@ -231,29 +237,35 @@ export const TaskTemplateListPage: React.FC = () => {
           >
             <VisibilityIcon fontSize="small" />
           </IconButton>
-          <IconButton
-            size="small"
-            onClick={(e) => { e.currentTarget.blur(); handleOpenEdit(row); }}
-            title="Edit"
-          >
-            <EditIcon fontSize="small" />
-          </IconButton>
-          <IconButton
-            size="small"
-            onClick={(e) => { e.currentTarget.blur(); handleToggleStatus(row); }}
-            title={row.isActive ? 'Deactivate' : 'Activate'}
-            color={row.isActive ? 'warning' : 'success'}
-          >
-            {row.isActive ? <ToggleOffIcon fontSize="small" /> : <ToggleOnIcon fontSize="small" />}
-          </IconButton>
-          <IconButton
-            size="small"
-            onClick={(e) => { e.currentTarget.blur(); setDeletingId(row.id); }}
-            sx={{ color: 'error.main' }}
-            title="Delete"
-          >
-            <DeleteIcon fontSize="small" />
-          </IconButton>
+          {canEdit && (
+            <IconButton
+              size="small"
+              onClick={(e) => { e.currentTarget.blur(); handleOpenEdit(row); }}
+              title="Edit"
+            >
+              <EditIcon fontSize="small" />
+            </IconButton>
+          )}
+          {canDelete && (
+            <IconButton
+              size="small"
+              onClick={(e) => { e.currentTarget.blur(); handleToggleStatus(row); }}
+              title={row.isActive ? 'Deactivate' : 'Activate'}
+              color={row.isActive ? 'warning' : 'success'}
+            >
+              {row.isActive ? <ToggleOffIcon fontSize="small" /> : <ToggleOnIcon fontSize="small" />}
+            </IconButton>
+          )}
+          {canDelete && (
+            <IconButton
+              size="small"
+              onClick={(e) => { e.currentTarget.blur(); setDeletingId(row.id); }}
+              sx={{ color: 'error.main' }}
+              title="Delete"
+            >
+              <DeleteIcon fontSize="small" />
+            </IconButton>
+          )}
         </Box>
       ),
     },
@@ -267,16 +279,18 @@ export const TaskTemplateListPage: React.FC = () => {
     <Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Typography variant="h5" sx={{ fontWeight: 700 }}>Task Title Library</Typography>
-        <Button variant="contained" color="primary" startIcon={<AddIcon />} onClick={handleOpenCreate} size="small">
-          Add Task Title
-        </Button>
+        {canCreate && (
+          <Button variant="contained" color="primary" startIcon={<AddIcon />} onClick={handleOpenCreate} size="small">
+            Add Task Title
+          </Button>
+        )}
       </Box>
       <Card sx={{ p: 4 }}>
         <EmptyState
           title="No Task Titles Found"
           description="Create your first task title to start building the library."
-          actionText="+ Add Task Title"
-          onAction={handleOpenCreate}
+          actionText={canCreate ? "+ Add Task Title" : undefined}
+          onAction={canCreate ? handleOpenCreate : undefined}
         />
       </Card>
       <FormModal
@@ -307,9 +321,11 @@ export const TaskTemplateListPage: React.FC = () => {
             Manage standard engineering task titles used across projects
           </Typography>
         </Box>
-        <Button variant="contained" color="primary" startIcon={<AddIcon />} onClick={handleOpenCreate} size="small">
-          Add Task Title
-        </Button>
+        {canCreate && (
+          <Button variant="contained" color="primary" startIcon={<AddIcon />} onClick={handleOpenCreate} size="small">
+            Add Task Title
+          </Button>
+        )}
       </Box>
 
       <Card sx={{ p: 2, mb: 3 }}>

@@ -43,8 +43,14 @@ import { EmptyState } from '../../../components/EmptyState';
 import { DepartmentForm } from '../components/DepartmentForm';
 import { parseError } from '../../../utils/api';
 import type { Department } from '../types';
+import { useAuthStore } from '../../../store/useAuthStore';
 
 export const DepartmentListPage: React.FC = () => {
+  const hasPermission = useAuthStore((s) => s.hasPermission);
+  const canCreate = hasPermission('departments', 'create');
+  const canEdit = hasPermission('departments', 'edit');
+  const canDelete = hasPermission('departments', 'delete');
+
   const query = useGetDepartments();
   const createMut = useCreateDepartment();
   const updateMut = useUpdateDepartment();
@@ -291,31 +297,35 @@ export const DepartmentListPage: React.FC = () => {
           >
             <VisibilityIcon fontSize="small" />
           </IconButton>
-          <IconButton
-            size="small"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              handleOpenEditModal(row);
-            }}
-            title="Edit Department"
-          >
-            <EditIcon fontSize="small" />
-          </IconButton>
-          <IconButton
-            size="small"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              handleToggleStatus(row);
-            }}
-            title={row.status === 'Active' ? 'Deactivate' : 'Activate'}
-            color={row.status === 'Active' ? 'warning' : 'success'}
-          >
-            {row.status === 'Active' ? (
-              <ToggleOnIcon fontSize="small" />
-            ) : (
-              <ToggleOffIcon fontSize="small" />
-            )}
-          </IconButton>
+          {canEdit && (
+            <IconButton
+              size="small"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                handleOpenEditModal(row);
+              }}
+              title="Edit Department"
+            >
+              <EditIcon fontSize="small" />
+            </IconButton>
+          )}
+          {canDelete && (
+            <IconButton
+              size="small"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                handleToggleStatus(row);
+              }}
+              title={row.status === 'Active' ? 'Deactivate' : 'Activate'}
+              color={row.status === 'Active' ? 'warning' : 'success'}
+            >
+              {row.status === 'Active' ? (
+                <ToggleOnIcon fontSize="small" />
+              ) : (
+                <ToggleOffIcon fontSize="small" />
+              )}
+            </IconButton>
+          )}
         </Box>
       ),
     },
@@ -365,18 +375,20 @@ export const DepartmentListPage: React.FC = () => {
           <Typography variant="h5" sx={{ fontWeight: 700 }}>
             Departments
           </Typography>
-          <Button
-            variant="contained"
-            color="primary"
-            startIcon={<AddIcon />}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              handleOpenCreateModal();
-            }}
-            size="small"
-          >
-            Create Department
-          </Button>
+          {canCreate && (
+            <Button
+              variant="contained"
+              color="primary"
+              startIcon={<AddIcon />}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                handleOpenCreateModal();
+              }}
+              size="small"
+            >
+              Create Department
+            </Button>
+          )}
         </Box>
 
         {/* Empty State Component */}
@@ -442,18 +454,20 @@ export const DepartmentListPage: React.FC = () => {
         <Typography variant="h5" sx={{ fontWeight: 700 }}>
           Departments
         </Typography>
-        <Button
-          variant="contained"
-          color="primary"
-          startIcon={<AddIcon />}
-          onClick={(e) => {
-            e.currentTarget.blur();
-            handleOpenCreateModal();
-          }}
-          size="small"
-        >
-          Create Department
-        </Button>
+        {canCreate && (
+          <Button
+            variant="contained"
+            color="primary"
+            startIcon={<AddIcon />}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              handleOpenCreateModal();
+            }}
+            size="small"
+          >
+            Create Department
+          </Button>
+        )}
       </Box>
 
       {/* Search and Filters */}

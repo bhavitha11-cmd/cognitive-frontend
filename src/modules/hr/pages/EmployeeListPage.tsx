@@ -39,9 +39,15 @@ import { EmployeeForm } from '../components/EmployeeForm';
 import { parseError } from '../../../utils/api';
 import { CredentialsDialog } from '../../../components/CredentialsDialog';
 import type { Employee } from '../types';
+import { useAuthStore } from '../../../store/useAuthStore';
 
 export const EmployeeListPage: React.FC = () => {
   const navigate = useNavigate();
+
+  const hasPermission = useAuthStore((s) => s.hasPermission);
+  const canCreate = hasPermission('employees', 'create');
+  const canEdit = hasPermission('employees', 'edit');
+  const canDelete = hasPermission('employees', 'delete');
 
   // Load reference data (auth-only reference lookup for departments)
   useGetDepartmentsLookup();
@@ -329,28 +335,32 @@ export const EmployeeListPage: React.FC = () => {
           >
             <VisibilityIcon fontSize="small" />
           </IconButton>
-          <IconButton
-            size="small"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              handleOpenEditModal(row, e);
-            }}
-            sx={{ color: 'text.secondary' }}
-          >
-            <EditIcon fontSize="small" />
-          </IconButton>
-          <IconButton
-            size="small"
-            onClick={(e) => {
-              e.stopPropagation();
-              e.currentTarget.blur();
-              setDeactivatingId(row.id);
-            }}
-            disabled={row.status === 'TERMINATED' || row.status === 'RESIGNED'}
-            sx={{ color: 'warning.main' }}
-          >
-            <BlockIcon fontSize="small" />
-          </IconButton>
+          {canEdit && (
+            <IconButton
+              size="small"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                handleOpenEditModal(row, e);
+              }}
+              sx={{ color: 'text.secondary' }}
+            >
+              <EditIcon fontSize="small" />
+            </IconButton>
+          )}
+          {canDelete && (
+            <IconButton
+              size="small"
+              onClick={(e) => {
+                e.stopPropagation();
+                e.currentTarget.blur();
+                setDeactivatingId(row.id);
+              }}
+              disabled={row.status === 'TERMINATED' || row.status === 'RESIGNED'}
+              sx={{ color: 'warning.main' }}
+            >
+              <BlockIcon fontSize="small" />
+            </IconButton>
+          )}
         </Box>
       ),
     },
@@ -379,7 +389,7 @@ export const EmployeeListPage: React.FC = () => {
     },
   ];
 
-  const bulkActionButtons = (
+  const bulkActionButtons = canDelete ? (
     <Stack direction="row" spacing={1}>
       <Button
         variant="contained"
@@ -391,7 +401,7 @@ export const EmployeeListPage: React.FC = () => {
         Deactivate Selected
       </Button>
     </Stack>
-  );
+  ) : undefined;
 
   return (
     <Box>
@@ -399,15 +409,17 @@ export const EmployeeListPage: React.FC = () => {
         <Typography variant="h5" sx={{ fontWeight: 700 }}>
           Employee Management
         </Typography>
-        <Button
-          variant="contained"
-          color="primary"
-          startIcon={<AddIcon />}
-          onClick={(e) => { e.currentTarget.blur(); handleOpenCreateModal(); }}
-          size="small"
-        >
-          Add Employee
-        </Button>
+        {canCreate && (
+          <Button
+            variant="contained"
+            color="primary"
+            startIcon={<AddIcon />}
+            onClick={(e) => { e.currentTarget.blur(); handleOpenCreateModal(); }}
+            size="small"
+          >
+            Add Employee
+          </Button>
+        )}
       </Box>
 
       <Card sx={{ p: 2, mb: 3 }}>
