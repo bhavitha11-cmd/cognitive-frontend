@@ -232,14 +232,24 @@ export interface LoadTask {
   taskTitle: string;
   projectId: string;
   projectName: string;
+  partNumber: string | null;
+  partName: string | null;
+  parentProjectName: string | null;
   status: string;
   priority: string;
   progress: number;
   assignedHours: number;
   estimatedHours: number;
   actualHours: number;
+  dailyHours: number;
+  workingDays: number;
   startDate: string | null;
   endDate: string | null;
+}
+
+export interface DailyLoadPoint {
+  hours: number;
+  taskCount: number;
 }
 
 export interface EmployeeLoadRow {
@@ -254,7 +264,14 @@ export interface EmployeeLoadRow {
   loadedUntil: string | null;
   loadStatus: 'AVAILABLE' | 'UNDERLOADED' | 'OPTIMAL' | 'OVERLOADED';
   totalAssignedHours: number;
+  periodAssignedHours: number;
+  periodCapacityHours: number;
+  dailyCapacityHours: number;
+  utilizationPct: number;
+  peakDailyHours: number;
   activeTaskCount: number;
+  dailyLoads: Record<string, DailyLoadPoint>;
+  leaveDates: Record<string, number>;
   tasks: LoadTask[];
 }
 
@@ -262,6 +279,8 @@ export interface EmployeeLoadChartData {
   rows: EmployeeLoadRow[];
   fromDate: string;
   toDate: string;
+  dailyCapacityHours: number;
+  offDays: string[];
 }
 
 const mapLoadTask = (t: any): LoadTask => ({
@@ -270,31 +289,54 @@ const mapLoadTask = (t: any): LoadTask => ({
   taskTitle: t.task_title,
   projectId: t.project_id,
   projectName: t.project_name,
+  partNumber: t.part_number || null,
+  partName: t.part_name || null,
+  parentProjectName: t.parent_project_name || null,
   status: t.status,
   priority: t.priority,
   progress: t.progress ?? 0,
   assignedHours: t.assigned_hours ?? 0,
   estimatedHours: t.estimated_hours ?? 0,
   actualHours: t.actual_hours ?? 0,
+  dailyHours: t.daily_hours ?? 0,
+  workingDays: t.working_days ?? 0,
   startDate: t.start_date || null,
   endDate: t.end_date || null,
 });
 
-const mapEmployeeLoadRow = (r: any): EmployeeLoadRow => ({
-  employeeId: r.employee_id,
-  employeeCode: r.employee_code,
-  employeeName: r.employee_name,
-  displayName: r.display_name || r.employee_name,
-  profilePhotoUrl: r.profile_photo_url || null,
-  designation: r.designation || null,
-  department: r.department || null,
-  reportingManagerId: r.reporting_manager_id || null,
-  loadedUntil: r.loaded_until || null,
-  loadStatus: r.load_status || 'AVAILABLE',
-  totalAssignedHours: r.total_assigned_hours ?? 0,
-  activeTaskCount: r.active_task_count ?? 0,
-  tasks: Array.isArray(r.tasks) ? r.tasks.map(mapLoadTask) : [],
-});
+const mapEmployeeLoadRow = (r: any): EmployeeLoadRow => {
+  const rawDaily = r.daily_loads || {};
+  const dailyLoads: Record<string, DailyLoadPoint> = {};
+  for (const [dt, val] of Object.entries(rawDaily)) {
+    const v = val as any;
+    dailyLoads[dt] = {
+      hours: v?.hours ?? 0,
+      taskCount: v?.task_count ?? 0,
+    };
+  }
+  return {
+    employeeId: r.employee_id,
+    employeeCode: r.employee_code,
+    employeeName: r.employee_name,
+    displayName: r.display_name || r.employee_name,
+    profilePhotoUrl: r.profile_photo_url || null,
+    designation: r.designation || null,
+    department: r.department || null,
+    reportingManagerId: r.reporting_manager_id || null,
+    loadedUntil: r.loaded_until || null,
+    loadStatus: r.load_status || 'AVAILABLE',
+    totalAssignedHours: r.total_assigned_hours ?? 0,
+    periodAssignedHours: r.period_assigned_hours ?? r.total_assigned_hours ?? 0,
+    periodCapacityHours: r.period_capacity_hours ?? 0,
+    dailyCapacityHours: r.daily_capacity_hours ?? 8,
+    utilizationPct: r.utilization_pct ?? 0,
+    peakDailyHours: r.peak_daily_hours ?? 0,
+    activeTaskCount: r.active_task_count ?? 0,
+    dailyLoads,
+    leaveDates: r.leave_dates || {},
+    tasks: Array.isArray(r.tasks) ? r.tasks.map(mapLoadTask) : [],
+  };
+};
 
 export const useGetEmployeeLoadChart = (params: {
   fromDate?: string;
@@ -318,6 +360,8 @@ export const useGetEmployeeLoadChart = (params: {
         rows: Array.isArray(raw.rows) ? raw.rows.map(mapEmployeeLoadRow) : [],
         fromDate: raw.from_date || params.fromDate || '',
         toDate: raw.to_date || params.toDate || '',
+        dailyCapacityHours: raw.daily_capacity_hours ?? 8,
+        offDays: Array.isArray(raw.off_days) ? raw.off_days : [],
       };
     },
     staleTime: 30_000,
