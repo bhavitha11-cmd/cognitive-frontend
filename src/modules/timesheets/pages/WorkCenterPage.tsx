@@ -89,6 +89,19 @@ const fmtDuration = (totalSeconds: number) => {
   return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 };
 
+const fmtHoursMinutes = (totalSeconds: number) => {
+  const isNegative = totalSeconds < 0;
+  const absSecs = Math.abs(Math.round(totalSeconds));
+  if (absSecs === 0) return '0h';
+  if (absSecs < 60) return `${isNegative ? '-' : ''}${absSecs}s`;
+  const hrs = Math.floor(absSecs / 3600);
+  const mins = Math.floor((absSecs % 3600) / 60);
+  const sign = isNegative ? '-' : '';
+  if (hrs === 0) return `${sign}0h ${mins}m`;
+  if (mins === 0) return `${sign}${hrs}h`;
+  return `${sign}${hrs}h ${mins}m`;
+};
+
 export const WorkCenterPage: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -415,6 +428,40 @@ export const WorkCenterPage: React.FC = () => {
 
   // Active timer for the cockpit display (live elapsed time)
   const activeTime = activeSession ? fmtDuration(sessionSeconds) : '00:00:00';
+
+  // Map uncompleted session seconds (RUNNING + PAUSED) per task so Data Center
+  // displays real-time Spent / Consumed Hours before session completion.
+  const uncompletedSecondsByTask = useMemo(() => {
+    const map = new Map<string, number>();
+    const seenSessionIds = new Set<string>();
+
+    if (activeSession) {
+      seenSessionIds.add(activeSession.id);
+      map.set(
+        activeSession.taskId,
+        (map.get(activeSession.taskId) || 0) + Math.max(0, sessionSeconds)
+      );
+    }
+
+    const pausedLists = [
+      ...(pausedSessionsData?.sessions || []),
+      ...(mySessionsData?.sessions || []),
+    ];
+    for (const s of pausedLists) {
+      if (s.status !== 'PAUSED' || seenSessionIds.has(s.id)) continue;
+      seenSessionIds.add(s.id);
+      const secs = Math.max(0, s.durationSeconds ?? (s.durationMinutes ?? 0) * 60);
+      map.set(s.taskId, (map.get(s.taskId) || 0) + secs);
+    }
+
+    return map;
+  }, [activeSession, sessionSeconds, pausedSessionsData, mySessionsData]);
+
+  const getTaskConsumedSeconds = (task: { id: string; actualHours?: number }) => {
+    const loggedSeconds = Math.round(Number(task.actualHours || 0) * 3600);
+    const extraSecs = uncompletedSecondsByTask.get(task.id) || 0;
+    return loggedSeconds + extraSecs;
+  };
 
 
   // ── Idle Classification State ──────────────────────────────────────────────
@@ -744,7 +791,14 @@ export const WorkCenterPage: React.FC = () => {
             Your real-time engineering cockpit for tasks, sessions, and daily capacity.
           </Typography>
         </Box>
-        <IconButton size="small" onClick={() => queryClient.invalidateQueries({ queryKey: ['work-sessions'] })}>
+        <IconButton
+          size="small"
+          onClick={() => {
+            queryClient.invalidateQueries({ queryKey: ['work-sessions'] });
+            queryClient.invalidateQueries({ queryKey: ['tasks'] });
+            queryClient.invalidateQueries({ queryKey: ['productivity'] });
+          }}
+        >
           <RefreshIcon />
         </IconButton>
       </Box>
@@ -982,32 +1036,39 @@ export const WorkCenterPage: React.FC = () => {
 
                 <Divider sx={{ my: 2 }} />
 
-                <Grid container spacing={2} sx={{ mb: 3 }}>
-                  <Grid size={{ xs: 4 }}>
-                    <Typography variant="caption" color="textSecondary" sx={{ display: 'block' }}>
-                      Planned Hours
-                    </Typography>
-                    <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                      {runningTask.estimatedHours} hrs
-                    </Typography>
-                  </Grid>
-                  <Grid size={{ xs: 4 }}>
-                    <Typography variant="caption" color="textSecondary" sx={{ display: 'block' }}>
-                      Consumed Hours
-                    </Typography>
-                    <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                      {runningTask.actualHours} hrs
-                    </Typography>
-                  </Grid>
-                  <Grid size={{ xs: 4 }}>
-                    <Typography variant="caption" color="textSecondary" sx={{ display: 'block' }}>
-                      Remaining
-                    </Typography>
-                    <Typography variant="body1" sx={{ fontWeight: 600, color: (runningTask.estimatedHours - runningTask.actualHours) < 0 ? 'error.main' : 'text.primary' }}>
-                      {(runningTask.estimatedHours - runningTask.actualHours).toFixed(1)} hrs
-                    </Typography>
-                  </Grid>
-                </Grid>
+                {(() => {
+                  const plannedSeconds = Math.round(Number(runningTask.estimatedHours || 0) * 3600);
+                  const consumedSeconds = getTaskConsumedSeconds(runningTask);
+                  const remainingSeconds = plannedSeconds - consumedSeconds;
+                  return (
+                    <Grid container spacing={2} sx={{ mb: 3 }}>
+                      <Grid size={{ xs: 4 }}>
+                        <Typography variant="caption" color="textSecondary" sx={{ display: 'block' }}>
+                          Planned Hours
+                        </Typography>
+                        <Typography variant="body1" sx={{ fontWeight: 600 }}>
+                          {fmtHoursMinutes(plannedSeconds)}
+                        </Typography>
+                      </Grid>
+                      <Grid size={{ xs: 4 }}>
+                        <Typography variant="caption" color="textSecondary" sx={{ display: 'block' }}>
+                          Consumed Hours
+                        </Typography>
+                        <Typography variant="body1" sx={{ fontWeight: 600 }}>
+                          {fmtHoursMinutes(consumedSeconds)}
+                        </Typography>
+                      </Grid>
+                      <Grid size={{ xs: 4 }}>
+                        <Typography variant="caption" color="textSecondary" sx={{ display: 'block' }}>
+                          Remaining
+                        </Typography>
+                        <Typography variant="body1" sx={{ fontWeight: 600, color: remainingSeconds < 0 ? 'error.main' : 'text.primary' }}>
+                          {fmtHoursMinutes(remainingSeconds)}
+                        </Typography>
+                      </Grid>
+                    </Grid>
+                  );
+                })()}
 
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', p: 2, bgcolor: 'background.default', borderRadius: 1, mb: 3 }}>
                   <Typography variant="body2" color="textSecondary" sx={{ fontWeight: 600 }}>
@@ -1350,6 +1411,8 @@ export const WorkCenterPage: React.FC = () => {
                             (s) => s.taskId === task.id && s.status === 'PAUSED'
                           );
 
+                        const taskSpentFormatted = fmtHoursMinutes(getTaskConsumedSeconds(task));
+
                         return (
                           <Grid size={{ xs: 12, sm: 6 }} key={task.id}>
                             <Card sx={{ border: isTaskActive ? '2px solid' : '1px solid', borderColor: isTaskActive ? 'success.main' : 'divider' }}>
@@ -1386,7 +1449,7 @@ export const WorkCenterPage: React.FC = () => {
                                       Est Hrs
                                     </Typography>
                                     <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                      {task.estimatedHours}h
+                                      {fmtHoursMinutes(Math.round(Number(task.estimatedHours || 0) * 3600))}
                                     </Typography>
                                   </Grid>
                                   <Grid size={{ xs: 3 }}>
@@ -1394,7 +1457,7 @@ export const WorkCenterPage: React.FC = () => {
                                       Spent
                                     </Typography>
                                     <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                      {task.actualHours}h
+                                      {taskSpentFormatted}
                                     </Typography>
                                   </Grid>
                                 </Grid>
@@ -1406,13 +1469,13 @@ export const WorkCenterPage: React.FC = () => {
                                     </Typography>
                                     <Grid container spacing={1}>
                                       <Grid size={{ xs: 4 }}>
-                                        <Typography variant="caption" color="textSecondary">Original: {task.originalEstimatedHours ?? task.estimatedHours}h</Typography>
+                                        <Typography variant="caption" color="textSecondary">Original: {fmtHoursMinutes(Math.round(Number(task.originalEstimatedHours ?? task.estimatedHours ?? 0) * 3600))}</Typography>
                                       </Grid>
                                       <Grid size={{ xs: 4 }}>
-                                        <Typography variant="caption" color="textSecondary">Rework: {task.totalReworkHours ?? 0}h</Typography>
+                                        <Typography variant="caption" color="textSecondary">Rework: {fmtHoursMinutes(Math.round(Number(task.totalReworkHours ?? 0) * 3600))}</Typography>
                                       </Grid>
                                       <Grid size={{ xs: 4 }}>
-                                        <Typography variant="caption" color="textSecondary">Total: {task.actualHours}h</Typography>
+                                        <Typography variant="caption" color="textSecondary">Total: {taskSpentFormatted}</Typography>
                                       </Grid>
                                     </Grid>
                                   </Box>
