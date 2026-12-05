@@ -107,7 +107,12 @@ export const WorkCenterPage: React.FC = () => {
   
   // Modals for UX validation rules
   const [switchModalOpen, setSwitchModalOpen] = useState(false);
-  const [pendingSwitchTask, setPendingSwitchTask] = useState<{ taskId: string; projectId: string; sessionType?: 'REGULAR' | 'REWORK' } | null>(null);
+  const [pendingSwitchTask, setPendingSwitchTask] = useState<{
+    taskId: string;
+    projectId: string;
+    sessionType?: 'REGULAR' | 'REWORK';
+    resumeSessionId?: string;
+  } | null>(null);
   const [overtimeModalOpen, setOvertimeModalOpen] = useState(false);
   const [pendingOvertimeTask, setPendingOvertimeTask] = useState<{ taskId: string; projectId: string; sessionType?: 'REGULAR' | 'REWORK' } | null>(null);
   const [staleModalOpen, setStaleModalOpen] = useState(false);
@@ -169,6 +174,7 @@ export const WorkCenterPage: React.FC = () => {
   });
 
   const { data: mySessionsData } = useGetMySessions({ dateFrom: todayStr, dateTo: todayStr, limit: 100 });
+  const { data: pausedSessionsData } = useGetMySessions({ status: 'PAUSED', limit: 100 });
   const { data: _myBreaksData } = useQuery<{ breaks: any[] }>({
     queryKey: ['breaks', 'my', todayStr],
     queryFn: async () => {
@@ -200,11 +206,12 @@ export const WorkCenterPage: React.FC = () => {
   // Ticking Timer Effect
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | null = null;
-    if (activeSession && activeSession.startTime) {
-      const startMs = new Date(activeSession.startTime).getTime();
+    if (activeSession) {
+      const baseElapsedSeconds = Math.max(0, activeSession.elapsedSeconds);
+      const syncedAt = Date.now();
       const tick = () => {
-        const diffSecs = Math.max(0, Math.floor((Date.now() - startMs) / 1000));
-        setSessionSeconds(diffSecs);
+        const elapsedSinceSync = Math.floor((Date.now() - syncedAt) / 1000);
+        setSessionSeconds(baseElapsedSeconds + elapsedSinceSync);
       };
       tick();
       timer = setInterval(tick, 1000);
@@ -500,7 +507,12 @@ export const WorkCenterPage: React.FC = () => {
   }, [activeSession, assignedTasks]);
 
   // Actions Trigger Handlers
-  const handleStartTask = (taskId: string, projectId: string, sessionType: 'REGULAR' | 'REWORK' = 'REGULAR') => {
+  const handleStartTask = (
+    taskId: string,
+    projectId: string,
+    sessionType: 'REGULAR' | 'REWORK' = 'REGULAR',
+    skipSwitchCheck = false
+  ) => {
     // 1. Leave validation
     if (isOnLeaveToday) {
       alert("Validation Error: Cannot start task. You have an approved leave today.");
@@ -520,7 +532,7 @@ export const WorkCenterPage: React.FC = () => {
     }
 
     // 4. Task switching validation
-    if (activeSession && activeSession.taskId !== taskId) {
+    if (!skipSwitchCheck && activeSession && activeSession.taskId !== taskId) {
       setPendingSwitchTask({ taskId, projectId, sessionType });
       setSwitchModalOpen(true);
       return;
@@ -582,9 +594,16 @@ export const WorkCenterPage: React.FC = () => {
     // Check if another task is running
     if (activeSession && activeSession.id !== sessionId) {
       // Find the project ID and task ID for this session
-      const targetSvc = mySessionsData?.sessions?.find((s) => s.id === sessionId);
+      const targetSvc =
+        pausedSessionsData?.sessions?.find((s) => s.id === sessionId) ||
+        mySessionsData?.sessions?.find((s) => s.id === sessionId);
       if (targetSvc) {
-        setPendingSwitchTask({ taskId: targetSvc.taskId, projectId: targetSvc.projectId, sessionType: targetSvc.sessionType });
+        setPendingSwitchTask({
+          taskId: targetSvc.taskId,
+          projectId: targetSvc.projectId,
+          sessionType: targetSvc.sessionType,
+          resumeSessionId: sessionId,
+        });
         setSwitchModalOpen(true);
         return;
       }
@@ -653,12 +672,39 @@ export const WorkCenterPage: React.FC = () => {
     });
   };
 
-  const handleConfirmSwitch = () => {
-    if (pendingSwitchTask) {
-      const task = pendingSwitchTask;
-      setPendingSwitchTask(null); // Clear BEFORE starting to prevent re-trigger
-      handleStartTask(task.taskId, task.projectId, task.sessionType);
+  const handleConfirmSwitch = async () => {
+    if (!pendingSwitchTask) return;
+    const task = pendingSwitchTask;
+    setPendingSwitchTask(null); // Clear BEFORE starting to prevent re-trigger
+
+    if (task.resumeSessionId) {
+      try {
+        if (activeSession) {
+          await pauseSessionMutation.mutateAsync({
+            sessionId: activeSession.id,
+            reason: 'Auto-paused: switched to resumed task',
+          });
+        }
+        resumeSessionMutation.mutate(task.resumeSessionId, {
+          onSuccess: () => {
+            setSwitchModalOpen(false);
+            broadcastChange();
+            queryClient.invalidateQueries({ queryKey: ['work-sessions'] });
+            queryClient.invalidateQueries({ queryKey: ['productivity'] });
+          },
+          onError: (err) => {
+            setSwitchModalOpen(false);
+            alert("Failed to resume: " + parseError(err));
+          },
+        });
+      } catch (err) {
+        setSwitchModalOpen(false);
+        alert("Failed to pause current session: " + parseError(err));
+      }
+      return;
     }
+
+    handleStartTask(task.taskId, task.projectId, task.sessionType, true);
   };
 
   const handleConfirmOvertime = () => {
@@ -1298,9 +1344,11 @@ export const WorkCenterPage: React.FC = () => {
                     <Grid container spacing={2}>
                       {list.map((task) => {
                         const isTaskActive = activeSession && activeSession.taskId === task.id;
-                        const isPaused = mySessionsData?.sessions?.find(
-                          (s) => s.taskId === task.id && s.status === 'PAUSED'
-                        );
+                        const isPaused =
+                          pausedSessionsData?.sessions?.find((s) => s.taskId === task.id) ||
+                          mySessionsData?.sessions?.find(
+                            (s) => s.taskId === task.id && s.status === 'PAUSED'
+                          );
 
                         return (
                           <Grid size={{ xs: 12, sm: 6 }} key={task.id}>

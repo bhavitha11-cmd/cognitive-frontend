@@ -1,13 +1,12 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { Employee, Role, Department, AttendanceSettings, Team } from '../types';
+import type { Employee, Role, Department, Team } from '../types';
 
 interface HRState {
   employees: Employee[];
   roles: Role[];
   departments: Department[];
   teams: Team[];
-  attendanceSettings: AttendanceSettings;
 
   // Role Actions
   setRoles: (roles: Role[]) => void;
@@ -28,18 +27,7 @@ interface HRState {
   deactivateEmployee: (id: string) => void;
   bulkDeleteEmployees: (ids: string[]) => void;
   bulkDeactivateEmployees: (ids: string[]) => void;
-
-  // Attendance Actions
-  updateAttendanceSettings: (settings: Partial<AttendanceSettings>) => void;
 }
-
-// Initial Attendance Settings
-const initialAttendanceSettings: AttendanceSettings = {
-  officeStartTime: '09:00',
-  officeEndTime: '18:00',
-  halfDayHour: 4,
-  lateMarkAfterMinutes: 15,
-};
 
 export const useHRStore = create<HRState>()(
   persist(
@@ -48,7 +36,6 @@ export const useHRStore = create<HRState>()(
       roles: [],
       departments: [],
       teams: [],
-      attendanceSettings: initialAttendanceSettings,
 
       // Role Actions
       setRoles: (roles) => set({ roles }),
@@ -112,12 +99,6 @@ export const useHRStore = create<HRState>()(
       bulkDeactivateEmployees: (ids) =>
         set((state) => ({
           employees: state.employees.map((e) => (ids.includes(e.id) ? { ...e, status: 'INACTIVE' as const } : e)),
-        })),
-
-      // Attendance Actions
-      updateAttendanceSettings: (settingsData) =>
-        set((state) => ({
-          attendanceSettings: { ...state.attendanceSettings, ...settingsData },
         })),
     }),
     {

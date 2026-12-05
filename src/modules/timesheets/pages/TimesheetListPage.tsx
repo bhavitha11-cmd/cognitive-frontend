@@ -120,8 +120,11 @@ export const TimesheetListPage: React.FC = () => {
   }, [projectsData]);
 
   const totalHours = useMemo(() => {
-    const mins = sessions.reduce((sum, s) => sum + (s.durationMinutes ?? 0), 0);
-    return mins / 60.0;
+    const secs = sessions.reduce(
+      (sum, s) => sum + (s.durationSeconds ?? (s.durationMinutes ?? 0) * 60),
+      0
+    );
+    return secs / 3600.0;
   }, [sessions]);
 
   const handleResetFilters = () => {
@@ -138,7 +141,10 @@ export const TimesheetListPage: React.FC = () => {
     return new Date(isoString).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
-  const fmtDuration = (mins: number) => {
+  const fmtDuration = (mins: number, secs?: number) => {
+    if (secs !== undefined && secs > 0 && mins === 0) {
+      return `${secs}s`;
+    }
     const hrs = Math.floor(mins / 60);
     const m = mins % 60;
     return `${hrs}h ${m > 0 ? m + 'm' : ''}`.trim() || '0m';
@@ -322,7 +328,7 @@ export const TimesheetListPage: React.FC = () => {
                       <TableCell>{fmtTime(session.startTime)}</TableCell>
                       <TableCell>{fmtTime(session.endTime)}</TableCell>
                       <TableCell sx={{ fontWeight: 700 }}>
-                        {fmtDuration(session.durationMinutes)}
+                        {fmtDuration(session.durationMinutes, session.durationSeconds)}
                       </TableCell>
                       <TableCell>
                         <Chip

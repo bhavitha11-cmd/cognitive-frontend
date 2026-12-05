@@ -85,12 +85,6 @@ const initialSettings: AppSettings = {
     allowClientToTask: false,
     defaultTaskStatus: 'NOT_STARTED',
   },
-  attendanceSettings: {
-    officeStartTime: '09:00',
-    officeEndTime: '18:00',
-    halfDayHour: 4,
-    lateMarkAfterMinutes: 15,
-  },
 };
 
 // ---------------------------------------------------------------------------

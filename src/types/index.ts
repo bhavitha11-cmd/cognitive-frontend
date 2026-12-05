@@ -82,10 +82,4 @@ export interface AppSettings {
     allowClientToTask: boolean;
     defaultTaskStatus: string;
   };
-  attendanceSettings: {
-    officeStartTime: string;
-    officeEndTime: string;
-    halfDayHour: number;
-    lateMarkAfterMinutes: number;
-  };
 }

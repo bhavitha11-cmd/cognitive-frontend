@@ -14,6 +14,7 @@ export interface WorkSession {
   startTime: string;
   endTime?: string;
   durationMinutes: number;
+  durationSeconds: number;
   status: 'RUNNING' | 'PAUSED' | 'COMPLETED' | 'CANCELLED' | 'ABANDONED';
   pauseReason?: string;
   remarks?: string;
@@ -28,6 +29,7 @@ export interface ActiveSession {
   sessionType: 'REGULAR' | 'REWORK';
   startTime: string;
   elapsedMinutes: number;
+  elapsedSeconds: number;
   pauseReason?: string;
 }
 
@@ -74,6 +76,7 @@ const mapSession = (s: any): WorkSession => ({
   startTime: s.start_time,
   endTime: s.end_time || undefined,
   durationMinutes: s.duration_minutes ?? 0,
+  durationSeconds: s.duration_seconds ?? (s.duration_minutes ?? 0) * 60,
   status: s.status,
   pauseReason: s.pause_reason || undefined,
   remarks: s.remarks || undefined,
@@ -88,6 +91,7 @@ const mapActiveSession = (s: any): ActiveSession => ({
   sessionType: s.session_type,
   startTime: s.start_time,
   elapsedMinutes: s.elapsed_minutes ?? 0,
+  elapsedSeconds: s.elapsed_seconds ?? (s.elapsed_minutes ?? 0) * 60,
   pauseReason: s.pause_reason || undefined,
 });
 

@@ -53,6 +53,7 @@ export interface TimelineEvent {
     | 'BREAK_START'
     | 'BREAK_END'
     | 'TASK_START'
+    | 'TASK_RESUME'
     | 'TASK_END'
     | 'IDLE';
   title: string;

@@ -189,10 +189,3 @@ export interface Designation {
   status: 'Active' | 'Inactive';
   createdDate?: string;
 }
-
-export interface AttendanceSettings {
-  officeStartTime: string;
-  officeEndTime: string;
-  halfDayHour: number;
-  lateMarkAfterMinutes: number;
-}

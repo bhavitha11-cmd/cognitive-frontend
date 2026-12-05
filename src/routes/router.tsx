@@ -311,10 +311,6 @@ export const router = createBrowserRouter([
             path: 'designations',
             element: lazyLoad(() => import('../modules/hr/pages/DesignationListPage'), 'table'),
           },
-          {
-            path: 'attendance-settings',
-            element: lazyLoad(() => import('../modules/hr/pages/AttendanceSettingsPage'), 'form'),
-          },
         ],
       },
       {

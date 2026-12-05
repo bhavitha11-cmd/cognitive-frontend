@@ -245,7 +245,6 @@ export const MainLayout: React.FC = () => {
       '/hr/organization-chart': 'org_chart',
       '/hr/offboarding': 'offboarding',
       '/hr/audit-logs': 'audit_logs',
-      '/hr/attendance-settings': 'attendance_settings',
       '/projects': 'projects',
       '/parts': 'parts',
       '/tasks': 'tasks',
@@ -378,7 +377,6 @@ export const MainLayout: React.FC = () => {
         { name: 'Org Chart', path: '/hr/organization-chart' },
         { name: 'Offboarding', path: '/hr/offboarding' },
         { name: 'Audit Logs', path: '/hr/audit-logs' },
-        { name: 'Attendance', path: '/hr/attendance-settings' },
       ],
     },
     {
@@ -809,7 +807,6 @@ export const MainLayout: React.FC = () => {
       if (second === 'organization-chart') return 'Org Chart';
       if (second === 'offboarding') return 'Offboarding';
       if (second === 'audit-logs') return 'Audit Logs';
-      if (second === 'attendance-settings') return 'Attendance Settings';
       return 'HR Management';
     }
     if (first === 'biometric') {
