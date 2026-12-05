@@ -275,14 +275,14 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
     handleSubmit,
     setValue,
     watch,
-    setError,
-    clearErrors,
     trigger,
-    formState: { errors, isSubmitting, dirtyFields },
+    formState: { errors, isSubmitting },
     reset,
   } = useForm<EditPartFormInputs>({
     resolver: zodResolver(editSchema),
   });
+
+  const [isEndDateCustom, setIsEndDateCustom] = useState(false);
 
   React.useEffect(() => {
     if (part) {
@@ -306,6 +306,7 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
         tokForm: part.tokForm || '',
         feedbackStatus: part.feedbackStatus,
       });
+      setIsEndDateCustom(Boolean(part.plannedEndDate));
     }
   }, [part, reset]);
 
@@ -313,53 +314,27 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
   const plannedEndDate = watch('plannedEndDate');
   const estimatedHours = watch('estimatedHours');
   const numericEstimatedHours = Number(estimatedHours) || 0;
-  const scheduleInputsChanged = Boolean(dirtyFields.plannedStartDate || dirtyFields.estimatedHours);
 
-  // Preserve the saved date on dialog open; recalculate after schedule inputs change.
+  // Preserve saved/custom end date; only auto-suggest when end date is cleared/unset.
   const { data: backendEndDate } = useCalculateEndDate(
-    scheduleInputsChanged ? plannedStartDate : undefined,
-    scheduleInputsChanged ? numericEstimatedHours : undefined
+    !isEndDateCustom ? plannedStartDate : undefined,
+    !isEndDateCustom ? numericEstimatedHours : undefined
   );
 
   React.useEffect(() => {
-    if (scheduleInputsChanged && backendEndDate) {
+    if (!isEndDateCustom && backendEndDate) {
       setValue('plannedEndDate', backendEndDate, { shouldValidate: true });
     }
-  }, [backendEndDate, scheduleInputsChanged, setValue]);
+  }, [backendEndDate, isEndDateCustom, setValue]);
 
-  // Capacity is computed by the backend (uses ERP calendar: weekends, weekly-off rules, active holidays)
+  // Informational single-person calendar capacity (Parts can run parallel tasks across assignees)
   const { data: availableCapacityRaw } = useGetWorkingHours(plannedStartDate, plannedEndDate);
   const availableCapacity = availableCapacityRaw ?? 0;
-
-  const isCapacityExceeded = !!(plannedStartDate && plannedEndDate) && numericEstimatedHours > availableCapacity && availableCapacity > 0;
-
-  React.useEffect(() => {
-    if (plannedStartDate && plannedEndDate && numericEstimatedHours > 0 && availableCapacity > 0) {
-      if (isCapacityExceeded) {
-        setError('estimatedHours', {
-          type: 'manual',
-          message: 'Estimated hours exceed available working hours between selected dates.',
-        });
-      } else {
-        clearErrors('estimatedHours');
-      }
-    } else {
-      clearErrors('estimatedHours');
-    }
-  }, [isCapacityExceeded, plannedStartDate, plannedEndDate, numericEstimatedHours, availableCapacity, setError, clearErrors]);
+  const requiresParallelWork = !!(plannedStartDate && plannedEndDate && availableCapacity > 0 && numericEstimatedHours > availableCapacity);
 
   const onSubmit = async (data: EditPartFormInputs) => {
     if (!part) return;
     const submittedEstimatedHours = Number(data.estimatedHours) || 0;
-
-    // Capacity validated live via useGetWorkingHours; block submit if exceeded
-    if (isCapacityExceeded) {
-      setError('estimatedHours', {
-        type: 'manual',
-        message: 'Estimated hours exceed available working hours between selected dates.',
-      });
-      return;
-    }
 
     try {
       await updatePart.mutateAsync({
@@ -595,6 +570,7 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
                   <TextField
                     {...field}
                     onChange={(e) => {
+                      setIsEndDateCustom(Boolean(e.target.value));
                       field.onChange(e);
                       void trigger('plannedEndDate');
                     }}
@@ -669,10 +645,11 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
                   variant="body2"
                   sx={{
                     fontWeight: 600,
-                    color: isCapacityExceeded ? 'error.main' : 'success.main',
+                    color: requiresParallelWork ? 'warning.main' : 'success.main',
                   }}
                 >
-                  Available Capacity: {availableCapacity} Hours | Estimated Effort: {numericEstimatedHours} Hours
+                  Single-Person Calendar Capacity: {availableCapacity} Hours | Estimated Effort: {numericEstimatedHours} Hours
+                  {requiresParallelWork ? ' (Parallel tasks/assignees needed to finish within this window)' : ''}
                 </Typography>
               </Grid>
             )}
@@ -752,7 +729,7 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
           variant="contained"
           color="primary"
           startIcon={<SaveIcon />}
-          disabled={isSubmitting || updatePart.isPending || isCapacityExceeded}
+          disabled={isSubmitting || updatePart.isPending}
         >
           {updatePart.isPending ? 'Saving...' : 'Save Changes'}
         </Button>

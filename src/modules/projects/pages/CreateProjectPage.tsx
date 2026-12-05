@@ -134,8 +134,6 @@ export const CreateProjectPage: React.FC = () => {
     handleSubmit,
     setValue,
     watch,
-    setError,
-    clearErrors,
     trigger,
     formState: { errors, isSubmitting },
   } = useForm<FormInputs>({
@@ -168,47 +166,26 @@ export const CreateProjectPage: React.FC = () => {
   const plannedStartDate = watch('plannedStartDate');
   const plannedEndDate = watch('plannedEndDate');
   const estimatedHours = watch('estimatedHours');
+  const [isEndDateCustom, setIsEndDateCustom] = useState(false);
 
-  // Auto-calculate Planned End Date via backend when Start Date or Estimated Hours change
-  const { data: backendEndDate } = useCalculateEndDate(plannedStartDate, estimatedHours);
+  // Auto-calculate Planned End Date via backend only when user hasn't set a custom end date
+  const { data: backendEndDate } = useCalculateEndDate(
+    !isEndDateCustom ? plannedStartDate : undefined,
+    !isEndDateCustom ? estimatedHours : undefined
+  );
   useEffect(() => {
-    if (backendEndDate) {
+    if (!isEndDateCustom && backendEndDate) {
       setValue('plannedEndDate', backendEndDate, { shouldValidate: true });
     }
-  }, [backendEndDate, setValue]);
+  }, [backendEndDate, isEndDateCustom, setValue]);
 
-  // Capacity is computed by the backend (uses ERP calendar: weekends, weekly-off rules, active holidays)
+  // Informational single-person calendar capacity (Parts can run parallel tasks across assignees)
   const { data: availableCapacityRaw } = useGetWorkingHours(plannedStartDate, plannedEndDate);
   const availableCapacity = availableCapacityRaw ?? 0;
-
-  const isCapacityExceeded = !!(plannedStartDate && plannedEndDate) && estimatedHours > availableCapacity && availableCapacity > 0;
-
-  useEffect(() => {
-    if (plannedStartDate && plannedEndDate && estimatedHours > 0 && availableCapacity > 0) {
-      if (isCapacityExceeded) {
-        setError('estimatedHours', {
-          type: 'manual',
-          message: 'Estimated hours exceed available working hours between selected dates.',
-        });
-      } else {
-        clearErrors('estimatedHours');
-      }
-    } else {
-      clearErrors('estimatedHours');
-    }
-  }, [isCapacityExceeded, plannedStartDate, plannedEndDate, estimatedHours, availableCapacity, setError, clearErrors]);
+  const requiresParallelWork = !!(plannedStartDate && plannedEndDate && availableCapacity > 0 && estimatedHours > availableCapacity);
 
   const onSubmit = async (data: FormInputs) => {
     setSubmitError(null);
-
-    // Block submit if capacity exceeded (validated live via useGetWorkingHours)
-    if (isCapacityExceeded) {
-      setError('estimatedHours', {
-        type: 'manual',
-        message: 'Estimated hours exceed available working hours between selected dates.',
-      });
-      return;
-    }
 
     try {
       if (data.associationMode === 'existing') {
@@ -599,6 +576,7 @@ export const CreateProjectPage: React.FC = () => {
                     <TextField
                       {...field}
                       onChange={(event) => {
+                        setIsEndDateCustom(Boolean(event.target.value));
                         field.onChange(event);
                         void trigger('plannedEndDate');
                       }}
@@ -677,10 +655,11 @@ export const CreateProjectPage: React.FC = () => {
                     variant="body2"
                     sx={{
                       fontWeight: 600,
-                      color: isCapacityExceeded ? 'error.main' : 'success.main',
+                      color: requiresParallelWork ? 'warning.main' : 'success.main',
                     }}
                   >
-                    Available Capacity: {availableCapacity} Hours | Estimated Effort: {estimatedHours} Hours
+                    Single-Person Calendar Capacity: {availableCapacity} Hours | Estimated Effort: {estimatedHours} Hours
+                    {requiresParallelWork ? ' (Parallel tasks/assignees needed to finish within this window)' : ''}
                   </Typography>
                 </Grid>
               )}
@@ -784,7 +763,7 @@ export const CreateProjectPage: React.FC = () => {
             variant="contained"
             color="primary"
             startIcon={<SaveIcon />}
-            disabled={isSubmitting || isCapacityExceeded}
+            disabled={isSubmitting}
           >
             {isSubmitting ? 'Saving...' : 'Create Part'}
           </Button>
