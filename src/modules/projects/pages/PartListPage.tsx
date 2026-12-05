@@ -277,7 +277,8 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
     watch,
     setError,
     clearErrors,
-    formState: { errors, isSubmitting },
+    trigger,
+    formState: { errors, isSubmitting, dirtyFields },
     reset,
   } = useForm<EditPartFormInputs>({
     resolver: zodResolver(editSchema),
@@ -312,19 +313,19 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
   const plannedEndDate = watch('plannedEndDate');
   const estimatedHours = watch('estimatedHours');
   const numericEstimatedHours = Number(estimatedHours) || 0;
-  const hasTasks = (part?.taskCount ?? 0) > 0;
+  const scheduleInputsChanged = Boolean(dirtyFields.plannedStartDate || dirtyFields.estimatedHours);
 
-  // Auto-calculate end date from backend when start date or estimated hours change
+  // Preserve the saved date on dialog open; recalculate after schedule inputs change.
   const { data: backendEndDate } = useCalculateEndDate(
-    !hasTasks ? plannedStartDate : undefined,
-    !hasTasks ? numericEstimatedHours : undefined
+    scheduleInputsChanged ? plannedStartDate : undefined,
+    scheduleInputsChanged ? numericEstimatedHours : undefined
   );
 
   React.useEffect(() => {
-    if (!hasTasks && backendEndDate) {
+    if (scheduleInputsChanged && backendEndDate) {
       setValue('plannedEndDate', backendEndDate, { shouldValidate: true });
     }
-  }, [backendEndDate, hasTasks, setValue]);
+  }, [backendEndDate, scheduleInputsChanged, setValue]);
 
   // Capacity is computed by the backend (uses ERP calendar: weekends, weekly-off rules, active holidays)
   const { data: availableCapacityRaw } = useGetWorkingHours(plannedStartDate, plannedEndDate);
@@ -377,7 +378,7 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
           isBillable: data.isBillable,
           plannedStartDate: data.plannedStartDate || undefined,
           plannedEndDate: data.plannedEndDate || undefined,
-          estimatedHours: hasTasks ? undefined : submittedEstimatedHours,
+          estimatedHours: submittedEstimatedHours,
           contractHours: data.contractHours || undefined,
           invoiceStatus: data.invoiceStatus,
           tokForm: data.tokForm?.trim() || undefined,
@@ -574,6 +575,7 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
                     {...field}
                     onChange={(e) => {
                       field.onChange(e);
+                      void trigger('plannedEndDate');
                     }}
                     type="date"
                     label="Planned Start Date"
@@ -592,11 +594,18 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
                 render={({ field }) => (
                   <TextField
                     {...field}
+                    onChange={(e) => {
+                      field.onChange(e);
+                      void trigger('plannedEndDate');
+                    }}
                     type="date"
                     label="Planned End Date"
                     fullWidth
                     size="small"
-                    slotProps={{ inputLabel: { shrink: true } }}
+                    slotProps={{
+                      inputLabel: { shrink: true },
+                      htmlInput: { min: plannedStartDate || undefined },
+                    }}
                     error={!!errors.plannedEndDate}
                     helperText={errors.plannedEndDate?.message}
                   />
@@ -618,14 +627,8 @@ const EditPartDialog: React.FC<EditPartDialogProps> = ({ part, open, onClose }) 
                     label="Estimated Hours *"
                     fullWidth
                     size="small"
-                    disabled={hasTasks}
                     error={!!errors.estimatedHours}
-                    helperText={
-                      errors.estimatedHours?.message ||
-                      (hasTasks
-                        ? `Auto-calculated from ${part?.taskCount} task(s). Update task hours to change.`
-                        : undefined)
-                    }
+                    helperText={errors.estimatedHours?.message}
                   />
                 )}
               />

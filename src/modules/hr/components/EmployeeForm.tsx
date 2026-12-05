@@ -6,7 +6,7 @@ import {
   TextField,
   MenuItem,
   FormControl,
-  FormLabel,
+  InputLabel,
   Select,
   Grid,
   FormHelperText,
@@ -353,23 +353,31 @@ export const EmployeeForm: React.FC<EmployeeFormProps> = ({ initialValues, onSub
           />
         </Grid>
         <Grid size={{ xs: 12, sm: 6 }}>
-          <FormControl fullWidth size="small" error={!!errors.gender}>
-            <FormLabel sx={{ mb: 1, fontSize: '0.8125rem', fontWeight: 600 }}>Gender *</FormLabel>
-            <Controller
-              name="gender"
-              control={control}
-              render={({ field }) => (
-                <Select {...field} displayEmpty>
-                  <MenuItem value="">-- Select Gender --</MenuItem>
-                  <MenuItem value="MALE">Male</MenuItem>
-                  <MenuItem value="FEMALE">Female</MenuItem>
-                  <MenuItem value="OTHER">Other</MenuItem>
-                  <MenuItem value="PREFER_NOT_TO_SAY">Prefer not to say</MenuItem>
-                </Select>
-              )}
-            />
-            {errors.gender && <FormHelperText>{errors.gender.message}</FormHelperText>}
-          </FormControl>
+          <Controller
+            name="gender"
+            control={control}
+            render={({ field }) => (
+              <TextField
+                {...field}
+                select
+                label="Gender *"
+                fullWidth
+                size="small"
+                error={!!errors.gender}
+                helperText={errors.gender?.message}
+                slotProps={{
+                  inputLabel: { shrink: true },
+                  select: { displayEmpty: true },
+                }}
+              >
+                <MenuItem value="">-- Select Gender --</MenuItem>
+                <MenuItem value="MALE">Male</MenuItem>
+                <MenuItem value="FEMALE">Female</MenuItem>
+                <MenuItem value="OTHER">Other</MenuItem>
+                <MenuItem value="PREFER_NOT_TO_SAY">Prefer not to say</MenuItem>
+              </TextField>
+            )}
+          />
         </Grid>
         <Grid size={{ xs: 12, sm: 6 }}>
           <Controller
@@ -399,19 +407,26 @@ export const EmployeeForm: React.FC<EmployeeFormProps> = ({ initialValues, onSub
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid size={{ xs: 12, sm: 6 }}>
           <FormControl fullWidth size="small" error={!!errors.roleIds}>
-            <FormLabel sx={{ mb: 1, fontSize: '0.8125rem', fontWeight: 600 }}>Assigned Roles *</FormLabel>
+            <InputLabel id="assigned-roles-label" shrink>
+              Assigned Roles *
+            </InputLabel>
             <Controller
               name="roleIds"
               control={control}
               render={({ field }) => (
                 <Select
                   {...field}
+                  labelId="assigned-roles-label"
                   multiple
                   displayEmpty
-                  input={<OutlinedInput size="small" />}
+                  notched
+                  label="Assigned Roles *"
+                  input={<OutlinedInput size="small" notched label="Assigned Roles *" />}
                   renderValue={(selected) => {
                     const sel = selected as string[];
-                    if (!sel || sel.length === 0) return <Typography variant="body2" color="textSecondary">-- Select Roles --</Typography>;
+                    if (!sel || sel.length === 0) {
+                      return <span>-- Select Roles --</span>;
+                    }
                     return (
                       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                         {sel.map((id) => {
@@ -436,24 +451,32 @@ export const EmployeeForm: React.FC<EmployeeFormProps> = ({ initialValues, onSub
         </Grid>
 
         <Grid size={{ xs: 12, sm: 6 }}>
-          <FormControl fullWidth size="small" error={!!errors.departmentId}>
-            <FormLabel sx={{ mb: 1, fontSize: '0.8125rem', fontWeight: 600 }}>Department</FormLabel>
-            <Controller
-              name="departmentId"
-              control={control}
-              render={({ field }) => (
-                <Select {...field} displayEmpty>
-                  <MenuItem value="">-- Select Department --</MenuItem>
-                  {departments.map((d) => (
-                    <MenuItem key={d.id} value={d.id}>
-                      {d.name}
-                    </MenuItem>
-                  ))}
-                </Select>
-              )}
-            />
-            {errors.departmentId && <FormHelperText>{errors.departmentId.message}</FormHelperText>}
-          </FormControl>
+          <Controller
+            name="departmentId"
+            control={control}
+            render={({ field }) => (
+              <TextField
+                {...field}
+                select
+                label="Department"
+                fullWidth
+                size="small"
+                error={!!errors.departmentId}
+                helperText={errors.departmentId?.message}
+                slotProps={{
+                  inputLabel: { shrink: true },
+                  select: { displayEmpty: true },
+                }}
+              >
+                <MenuItem value="">-- Select Department --</MenuItem>
+                {departments.map((d) => (
+                  <MenuItem key={d.id} value={d.id}>
+                    {d.name}
+                  </MenuItem>
+                ))}
+              </TextField>
+            )}
+          />
         </Grid>
 
         <Grid size={{ xs: 12, sm: 6 }}>
@@ -476,45 +499,61 @@ export const EmployeeForm: React.FC<EmployeeFormProps> = ({ initialValues, onSub
         </Grid>
 
         <Grid size={{ xs: 12, sm: 6 }}>
-          <FormControl fullWidth size="small" error={!!errors.teamId}>
-            <FormLabel sx={{ mb: 1, fontSize: '0.8125rem', fontWeight: 600 }}>Team</FormLabel>
-            <Controller
-              name="teamId"
-              control={control}
-              render={({ field }) => (
-                <Select {...field} displayEmpty>
-                  <MenuItem value="">-- Select Team --</MenuItem>
-                  {teams.map((t) => (
-                    <MenuItem key={t.id} value={t.id}>
-                      {t.team_name}
-                    </MenuItem>
-                  ))}
-                </Select>
-              )}
-            />
-            {errors.teamId && <FormHelperText>{errors.teamId.message}</FormHelperText>}
-          </FormControl>
+          <Controller
+            name="teamId"
+            control={control}
+            render={({ field }) => (
+              <TextField
+                {...field}
+                select
+                label="Team"
+                fullWidth
+                size="small"
+                error={!!errors.teamId}
+                helperText={errors.teamId?.message}
+                slotProps={{
+                  inputLabel: { shrink: true },
+                  select: { displayEmpty: true },
+                }}
+              >
+                <MenuItem value="">-- Select Team --</MenuItem>
+                {teams.map((t) => (
+                  <MenuItem key={t.id} value={t.id}>
+                    {t.team_name}
+                  </MenuItem>
+                ))}
+              </TextField>
+            )}
+          />
         </Grid>
 
         <Grid size={{ xs: 12, sm: 6 }}>
-          <FormControl fullWidth size="small" error={!!errors.reportingManagerId}>
-            <FormLabel sx={{ mb: 1, fontSize: '0.8125rem', fontWeight: 600 }}>Reporting Manager</FormLabel>
-            <Controller
-              name="reportingManagerId"
-              control={control}
-              render={({ field }) => (
-                <Select {...field} displayEmpty>
-                  <MenuItem value="">-- Select Reporting Manager --</MenuItem>
-                  {managerOptions.map((m) => (
-                    <MenuItem key={m.id} value={m.id}>
-                      {m.displayName}
-                    </MenuItem>
-                  ))}
-                </Select>
-              )}
-            />
-            {errors.reportingManagerId && <FormHelperText>{errors.reportingManagerId.message}</FormHelperText>}
-          </FormControl>
+          <Controller
+            name="reportingManagerId"
+            control={control}
+            render={({ field }) => (
+              <TextField
+                {...field}
+                select
+                label="Reporting Manager"
+                fullWidth
+                size="small"
+                error={!!errors.reportingManagerId}
+                helperText={errors.reportingManagerId?.message}
+                slotProps={{
+                  inputLabel: { shrink: true },
+                  select: { displayEmpty: true },
+                }}
+              >
+                <MenuItem value="">-- Select Reporting Manager --</MenuItem>
+                {managerOptions.map((m) => (
+                  <MenuItem key={m.id} value={m.id}>
+                    {m.displayName}
+                  </MenuItem>
+                ))}
+              </TextField>
+            )}
+          />
         </Grid>
         <Grid size={{ xs: 12, sm: 6 }}>
           <Controller
@@ -535,41 +574,51 @@ export const EmployeeForm: React.FC<EmployeeFormProps> = ({ initialValues, onSub
           />
         </Grid>
         <Grid size={{ xs: 12, sm: 6 }}>
-          <FormControl fullWidth size="small" error={!!errors.employmentType}>
-            <FormLabel sx={{ mb: 1, fontSize: '0.8125rem', fontWeight: 600 }}>Employment Type</FormLabel>
-            <Controller
-              name="employmentType"
-              control={control}
-              render={({ field }) => (
-                <Select {...field}>
-                  <MenuItem value="FULL_TIME">Full-Time</MenuItem>
-                  <MenuItem value="PART_TIME">Part-Time</MenuItem>
-                  <MenuItem value="CONTRACT">Contract</MenuItem>
-                  <MenuItem value="INTERN">Intern</MenuItem>
-                </Select>
-              )}
-            />
-            {errors.employmentType && <FormHelperText>{errors.employmentType.message}</FormHelperText>}
-          </FormControl>
+          <Controller
+            name="employmentType"
+            control={control}
+            render={({ field }) => (
+              <TextField
+                {...field}
+                select
+                label="Employment Type"
+                fullWidth
+                size="small"
+                error={!!errors.employmentType}
+                helperText={errors.employmentType?.message}
+                slotProps={{ inputLabel: { shrink: true } }}
+              >
+                <MenuItem value="FULL_TIME">Full-Time</MenuItem>
+                <MenuItem value="PART_TIME">Part-Time</MenuItem>
+                <MenuItem value="CONTRACT">Contract</MenuItem>
+                <MenuItem value="INTERN">Intern</MenuItem>
+              </TextField>
+            )}
+          />
         </Grid>
         <Grid size={{ xs: 12, sm: 6 }}>
-          <FormControl fullWidth size="small" error={!!errors.status}>
-            <FormLabel sx={{ mb: 1, fontSize: '0.8125rem', fontWeight: 600 }}>Account Status</FormLabel>
-            <Controller
-              name="status"
-              control={control}
-              render={({ field }) => (
-                <Select {...field}>
-                  <MenuItem value="ACTIVE">Active</MenuItem>
-                  <MenuItem value="PROBATION">Probation</MenuItem>
-                  <MenuItem value="NOTICE_PERIOD">Notice Period</MenuItem>
-                  <MenuItem value="ON_LEAVE">On Leave</MenuItem>
-                  <MenuItem value="SUSPENDED">Suspended</MenuItem>
-                </Select>
-              )}
-            />
-            {errors.status && <FormHelperText>{errors.status.message}</FormHelperText>}
-          </FormControl>
+          <Controller
+            name="status"
+            control={control}
+            render={({ field }) => (
+              <TextField
+                {...field}
+                select
+                label="Account Status"
+                fullWidth
+                size="small"
+                error={!!errors.status}
+                helperText={errors.status?.message}
+                slotProps={{ inputLabel: { shrink: true } }}
+              >
+                <MenuItem value="ACTIVE">Active</MenuItem>
+                <MenuItem value="PROBATION">Probation</MenuItem>
+                <MenuItem value="NOTICE_PERIOD">Notice Period</MenuItem>
+                <MenuItem value="ON_LEAVE">On Leave</MenuItem>
+                <MenuItem value="SUSPENDED">Suspended</MenuItem>
+              </TextField>
+            )}
+          />
         </Grid>
       </Grid>
 

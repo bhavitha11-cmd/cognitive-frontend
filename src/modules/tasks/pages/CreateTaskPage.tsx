@@ -31,14 +31,13 @@ import {
   useGetNextTaskCode,
   useGetTask,
   useUpdateTask,
-  useGetTasks,
+  useGetEmployeeAvailability,
 } from '../services/taskService';
-import { useGetParts, useGetHolidays } from '../../projects/services/projectService';
-import { useGetWorkingHours, useCalculateEndDate } from '../../master-data/services/calendarConfigService';
+import { useGetParts } from '../../projects/services/projectService';
+import { useGetWorkingHours, useCalculateEndDate, useGetCalendarSettings } from '../../master-data/services/calendarConfigService';
 import { useGetEmployeesLookup, useGetDepartmentsLookup, useGetTeamsLookup } from '../../hr/services/hrService';
 import type { TaskCreate } from '../types';
 import { parseError } from '../../../utils/api';
-import { isWeekend, formatDateString } from '../../../utils/projectScheduler';
 import { TaskTitleDropdown } from '../../master-data/components/TaskTitleDropdown';
 
 // ==========================================
@@ -166,7 +165,7 @@ export const CreateTaskPage: React.FC = () => {
     },
   });
 
-  const { data: holidays = [] } = useGetHolidays();
+  const { data: calendarSettings } = useGetCalendarSettings();
 
   // Today in YYYY-MM-DD — used as min for date pickers in create mode
   const today = React.useMemo(() => new Date().toISOString().split('T')[0], []);
@@ -225,61 +224,53 @@ export const CreateTaskPage: React.FC = () => {
   const estimatedHours = watch('estimatedHours');
   const watchedAssignedEmployeeId = watch('assignedEmployeeId');
 
-  // Query active tasks for the selected employee to calculate sequential start date
-  const { data: employeeTasksData } = useGetTasks(
-    {
-      employeeId: !isEditMode && watchedAssignedEmployeeId ? watchedAssignedEmployeeId : undefined,
-      limit: 100,
-    },
-    {
-      enabled: !isEditMode && !!watchedAssignedEmployeeId,
-    }
-  );
-
   const [autoScheduledMsg, setAutoScheduledMsg] = useState<string | null>(null);
   const [lastAutoScheduledEmployee, setLastAutoScheduledEmployee] = useState<string | null>(null);
 
-  const getNextWorkingDay = (dateStr: string, holidaysList: string[]): string => {
-    const date = new Date(dateStr);
-    const holidaysSet = new Set(holidaysList);
-    
-    let current = new Date(date);
-    current.setDate(current.getDate() + 1);
-    
-    while (isWeekend(current) || holidaysSet.has(formatDateString(current))) {
-      current.setDate(current.getDate() + 1);
-    }
-    
-    return formatDateString(current);
-  };
+  const projectPlannedStartDate: string | null = projectDetails?.plannedStartDate ?? null;
+  const projectPlannedEndDate: string | null = projectDetails?.plannedEndDate ?? null;
+  const minStartDate = !isEditMode
+    ? (projectPlannedStartDate && projectPlannedStartDate > today ? projectPlannedStartDate : today)
+    : (projectPlannedStartDate ?? undefined);
 
-  // Auto-schedule next available start date for the assignee
+  // Query backend employee availability (uses calendar_settings.working_hours_per_day + WorkingDayEngine rules)
+  const { data: employeeAvailability } = useGetEmployeeAvailability(
+    watchedAssignedEmployeeId || undefined,
+    {
+      minStartDate,
+      startDate: plannedStartDate || undefined,
+      endDate: plannedEndDate || undefined,
+      hours: estimatedHours && Number(estimatedHours) > 0 ? Number(estimatedHours) : undefined,
+      excludeTaskId: isEditMode ? id : undefined,
+    }
+  );
+
+  // Auto-schedule next available start date for the assignee based on remaining daily hours
   useEffect(() => {
-    if (!isEditMode && watchedAssignedEmployeeId && employeeTasksData?.tasks) {
+    if (!isEditMode && watchedAssignedEmployeeId && employeeAvailability) {
       if (lastAutoScheduledEmployee === watchedAssignedEmployeeId) {
         return;
       }
 
-      const activeTasks = employeeTasksData.tasks.filter(
-        (t) => t.status !== 'COMPLETED' && t.status !== 'CANCELLED' && t.plannedEndDate
-      );
+      const employeeName =
+        activeEmployees.find((e) => e.id === watchedAssignedEmployeeId)?.displayName || 'Employee';
+      const recStart = employeeAvailability.recommendedStartDate;
+      const dailyHrs = employeeAvailability.workingHoursPerDay;
+      const bookedOnFirst = employeeAvailability.bookedOnFirstWorkingDate;
+      const freeOnRec = employeeAvailability.freeOnRecommendedStart;
 
-      if (activeTasks.length > 0) {
-        const endDates = activeTasks.map((t) => new Date(t.plannedEndDate!));
-        const latestEndDate = new Date(Math.max(...endDates.map((d) => d.getTime())));
-        const latestEndDateStr = formatDateString(latestEndDate);
+      setValue('plannedStartDate', recStart, { shouldValidate: true });
+      setLastAutoScheduledEmployee(watchedAssignedEmployeeId);
 
-        const employeeName = activeEmployees.find((e) => e.id === watchedAssignedEmployeeId)?.displayName || 'Employee';
-        const nextDay = getNextWorkingDay(latestEndDateStr, holidays);
-        
-        setValue('plannedStartDate', nextDay, { shouldValidate: true });
-        setLastAutoScheduledEmployee(watchedAssignedEmployeeId);
+      if (recStart !== employeeAvailability.firstWorkingDate) {
         setAutoScheduledMsg(
-          `Auto-scheduled Planned Start Date to ${nextDay} based on ${employeeName}'s last active task ending on ${latestEndDateStr}.`
+          `Auto-scheduled Planned Start Date to ${recStart} because ${employeeName} is fully booked (${bookedOnFirst}h/${dailyHrs}h) on ${employeeAvailability.firstWorkingDate}.`
+        );
+      } else if (bookedOnFirst > 0) {
+        setAutoScheduledMsg(
+          `${employeeName} has ${bookedOnFirst}h booked on ${recStart} (${freeOnRec}h of ${dailyHrs}h/day remaining) — scheduled starting ${recStart}.`
         );
       } else {
-        setValue('plannedStartDate', today, { shouldValidate: true });
-        setLastAutoScheduledEmployee(watchedAssignedEmployeeId);
         setAutoScheduledMsg(null);
       }
     } else if (!watchedAssignedEmployeeId) {
@@ -288,10 +279,8 @@ export const CreateTaskPage: React.FC = () => {
     }
   }, [
     watchedAssignedEmployeeId,
-    employeeTasksData,
+    employeeAvailability,
     isEditMode,
-    holidays,
-    today,
     setValue,
     activeEmployees,
     lastAutoScheduledEmployee,
@@ -301,58 +290,153 @@ export const CreateTaskPage: React.FC = () => {
   const { data: nextCodeData } = useGetNextTaskCode(watchedProjectId);
 
   // Auto-calculate Planned End Date via backend when Start Date or Estimated Hours change
-  const { data: backendEndDate } = useCalculateEndDate(plannedStartDate, estimatedHours);
+  // When an assignee is selected, account for their already-booked hours on those days.
+  const { data: backendEndDate } = useCalculateEndDate(
+    !watchedAssignedEmployeeId ? plannedStartDate : undefined,
+    !watchedAssignedEmployeeId ? estimatedHours : undefined
+  );
   useEffect(() => {
-    if (backendEndDate) {
+    if (watchedAssignedEmployeeId) {
+      if (plannedStartDate && estimatedHours && Number(estimatedHours) > 0 && employeeAvailability?.suggestedEndDateForStart) {
+        setValue('plannedEndDate', employeeAvailability.suggestedEndDateForStart, { shouldValidate: true });
+      }
+    } else if (backendEndDate) {
       setValue('plannedEndDate', backendEndDate, { shouldValidate: true });
     }
-  }, [backendEndDate, setValue]);
+  }, [watchedAssignedEmployeeId, plannedStartDate, estimatedHours, employeeAvailability?.suggestedEndDateForStart, backendEndDate, setValue]);
 
-  // Capacity is computed by the backend (uses ERP calendar: weekends, weekly-off rules, active holidays)
-  const { data: availableCapacityRaw } = useGetWorkingHours(plannedStartDate, plannedEndDate);
-  const availableCapacity = availableCapacityRaw ?? 0;
+  // Capacity is computed by the backend (uses calendar_settings.working_hours_per_day + employee bookings)
+  const { data: availableCapacityRaw } = useGetWorkingHours(
+    !watchedAssignedEmployeeId ? plannedStartDate : undefined,
+    !watchedAssignedEmployeeId ? plannedEndDate : undefined
+  );
+  const usingEmployeeCapacity = !!(watchedAssignedEmployeeId && employeeAvailability);
+  const capacityLoaded = usingEmployeeCapacity
+    ? !!(plannedStartDate && plannedEndDate)
+    : availableCapacityRaw !== undefined;
+  const availableCapacity = usingEmployeeCapacity
+    ? employeeAvailability.availableCapacity
+    : (availableCapacityRaw ?? 0);
+  const calendarCapacityForRange = usingEmployeeCapacity
+    ? employeeAvailability.calendarCapacity
+    : availableCapacity;
+  const bookedHoursForRange = usingEmployeeCapacity ? employeeAvailability.bookedHours : 0;
+  const effectiveDailyHours = usingEmployeeCapacity
+    ? employeeAvailability.workingHoursPerDay
+    : calendarSettings?.workingHoursPerDay;
+  const selectedAssigneeName =
+    activeEmployees.find((e) => e.id === watchedAssignedEmployeeId)?.displayName || 'Assignee';
 
-  // Only flag capacity exceeded when BOTH dates are provided and capacity is loaded
-  const isCapacityExceeded = !!(plannedStartDate && plannedEndDate && estimatedHours && estimatedHours > availableCapacity && availableCapacity > 0);
+  // Flag capacity exceeded when BOTH dates are provided, capacity is loaded, and effort > available capacity
+  const isCapacityExceeded = !!(
+    plannedStartDate &&
+    plannedEndDate &&
+    capacityLoaded &&
+    estimatedHours &&
+    Number(estimatedHours) > 0 &&
+    Number(estimatedHours) > availableCapacity
+  );
+  const capacityExceededMessage =
+    usingEmployeeCapacity && bookedHoursForRange > 0
+      ? `Estimated hours exceed ${selectedAssigneeName}'s remaining capacity (${availableCapacity}h available of ${calendarCapacityForRange}h calendar, ${bookedHoursForRange}h already booked).`
+      : 'Estimated hours exceed available working hours between selected dates.';
 
-  // Real-time capacity error handling
+  // Part estimated hours budget check (sum of all active non-cancelled tasks <= Part estimated hours)
+  const watchedStatus = watch('status');
+  const partEstimatedHours: number | null =
+    typeof projectDetails?.estimatedHours === 'number' ? projectDetails.estimatedHours : null;
+  const partAllocatedHours: number =
+    typeof projectDetails?.allocatedTaskHours === 'number' ? projectDetails.allocatedTaskHours : 0;
+
+  const otherTasksAllocatedHours = React.useMemo(() => {
+    if (isEditMode && taskToEdit && taskToEdit.projectId === projectDetails?.projectId) {
+      const ownHours =
+        taskToEdit.isActive !== false && taskToEdit.status !== 'CANCELLED'
+          ? Number(taskToEdit.estimatedHours || 0)
+          : 0;
+      return Math.max(0, Math.round((partAllocatedHours - ownHours) * 100) / 100);
+    }
+    return Math.round(partAllocatedHours * 100) / 100;
+  }, [isEditMode, taskToEdit, projectDetails?.projectId, partAllocatedHours]);
+
+  const remainingPartHours: number | null =
+    partEstimatedHours !== null
+      ? Math.max(0, Math.round((partEstimatedHours - otherTasksAllocatedHours) * 100) / 100)
+      : null;
+
+  const numericEstimatedHours = Number(estimatedHours ?? 0);
+  const isPartBudgetExceeded =
+    watchedStatus !== 'CANCELLED' &&
+    remainingPartHours !== null &&
+    estimatedHours !== undefined &&
+    Math.round(numericEstimatedHours * 100) / 100 > remainingPartHours;
+
+  // Real-time part budget + capacity error handling
   useEffect(() => {
-    if (plannedStartDate && plannedEndDate && estimatedHours && estimatedHours > 0 && availableCapacity > 0) {
-      if (isCapacityExceeded) {
-        setError('estimatedHours', {
-          type: 'manual',
-          message: 'Estimated hours exceed available working hours between selected dates.',
-        });
-      } else {
-        clearErrors('estimatedHours');
-      }
+    if (isPartBudgetExceeded) {
+      setError('estimatedHours', {
+        type: 'manual',
+        message: `Exceeds Part's remaining estimated hours (${remainingPartHours}h remaining of ${partEstimatedHours}h total).`,
+      });
+    } else if (isCapacityExceeded) {
+      setError('estimatedHours', {
+        type: 'manual',
+        message: capacityExceededMessage,
+      });
     } else {
       clearErrors('estimatedHours');
     }
-  }, [isCapacityExceeded, plannedStartDate, plannedEndDate, estimatedHours, availableCapacity, setError, clearErrors]);
+  }, [
+    isPartBudgetExceeded,
+    remainingPartHours,
+    partEstimatedHours,
+    isCapacityExceeded,
+    capacityExceededMessage,
+    setError,
+    clearErrors,
+  ]);
 
-  // Real-time project end date constraint + past date validation
-  const projectPlannedEndDate = projectDetails?.plannedEndDate ?? null;
+  // Real-time project date boundaries + past date validation
   useEffect(() => {
     if (!isEditMode && plannedStartDate && plannedStartDate < today) {
       setError('plannedStartDate', { type: 'manual', message: 'Start date cannot be in the past.' });
+    } else if (plannedStartDate && projectPlannedStartDate && plannedStartDate < projectPlannedStartDate) {
+      setError('plannedStartDate', {
+        type: 'manual',
+        message: `Cannot be before part start date (${projectPlannedStartDate}).`,
+      });
+    } else if (plannedStartDate && projectPlannedEndDate && plannedStartDate > projectPlannedEndDate) {
+      setError('plannedStartDate', {
+        type: 'manual',
+        message: `Cannot exceed part end date (${projectPlannedEndDate}).`,
+      });
     } else {
       clearErrors('plannedStartDate');
     }
-  }, [plannedStartDate, today, isEditMode, setError, clearErrors]);
+  }, [plannedStartDate, today, isEditMode, projectPlannedStartDate, projectPlannedEndDate, setError, clearErrors]);
 
   useEffect(() => {
     if (!isEditMode && plannedEndDate && plannedEndDate < today) {
       setError('plannedEndDate', { type: 'manual', message: 'End date cannot be in the past.' });
+    } else if (plannedEndDate && projectPlannedStartDate && plannedEndDate < projectPlannedStartDate) {
+      setError('plannedEndDate', {
+        type: 'manual',
+        message: `Cannot be before part start date (${projectPlannedStartDate}).`,
+      });
     } else if (plannedEndDate && projectPlannedEndDate && plannedEndDate > projectPlannedEndDate) {
       setError('plannedEndDate', {
         type: 'manual',
-        message: `Cannot exceed project end date (${projectPlannedEndDate}).`,
+        message: `Cannot exceed part end date (${projectPlannedEndDate}).`,
+      });
+    } else if (plannedStartDate && plannedEndDate && plannedEndDate < plannedStartDate) {
+      setError('plannedEndDate', {
+        type: 'manual',
+        message: 'End date cannot be before start date.',
       });
     } else {
       clearErrors('plannedEndDate');
     }
-  }, [plannedEndDate, today, isEditMode, projectPlannedEndDate, setError, clearErrors]);
+  }, [plannedEndDate, plannedStartDate, today, isEditMode, projectPlannedStartDate, projectPlannedEndDate, setError, clearErrors]);
 
   // Handle Lookup changes and populate states
   useEffect(() => {
@@ -415,11 +499,20 @@ export const CreateTaskPage: React.FC = () => {
   }, [isEditMode, nextCodeData, selectedPartNumber, watchedProjectId, setValue]);
 
   const onSubmit = async (data: TaskFormInputs) => {
-    // Block submit if capacity exceeded (validated live via useGetWorkingHours)
+    // Block submit if task hours exceed Part's remaining estimated hours
+    if (isPartBudgetExceeded) {
+      setError('estimatedHours', {
+        type: 'manual',
+        message: `Exceeds Part's remaining estimated hours (${remainingPartHours}h remaining of ${partEstimatedHours}h total).`,
+      });
+      return;
+    }
+
+    // Block submit if capacity exceeded (validated live via calendar + assignee availability)
     if (isCapacityExceeded) {
       setError('estimatedHours', {
         type: 'manual',
-        message: 'Estimated hours exceed available working hours between selected dates.',
+        message: capacityExceededMessage,
       });
       return;
     }
@@ -436,11 +529,39 @@ export const CreateTaskPage: React.FC = () => {
       }
     }
 
-    // Guard: task end date must not exceed project end date
+    // Guard: task dates must fall within Part's planned date range
+    if (data.plannedStartDate && projectPlannedStartDate && data.plannedStartDate < projectPlannedStartDate) {
+      setError('plannedStartDate', {
+        type: 'manual',
+        message: `Cannot be before part start date (${projectPlannedStartDate}).`,
+      });
+      return;
+    }
+    if (data.plannedStartDate && projectPlannedEndDate && data.plannedStartDate > projectPlannedEndDate) {
+      setError('plannedStartDate', {
+        type: 'manual',
+        message: `Cannot exceed part end date (${projectPlannedEndDate}).`,
+      });
+      return;
+    }
+    if (data.plannedEndDate && projectPlannedStartDate && data.plannedEndDate < projectPlannedStartDate) {
+      setError('plannedEndDate', {
+        type: 'manual',
+        message: `Cannot be before part start date (${projectPlannedStartDate}).`,
+      });
+      return;
+    }
     if (data.plannedEndDate && projectPlannedEndDate && data.plannedEndDate > projectPlannedEndDate) {
       setError('plannedEndDate', {
         type: 'manual',
-        message: `Cannot exceed project end date (${projectPlannedEndDate}).`,
+        message: `Cannot exceed part end date (${projectPlannedEndDate}).`,
+      });
+      return;
+    }
+    if (data.plannedStartDate && data.plannedEndDate && data.plannedEndDate < data.plannedStartDate) {
+      setError('plannedEndDate', {
+        type: 'manual',
+        message: 'End date cannot be before start date.',
       });
       return;
     }
@@ -545,6 +666,7 @@ export const CreateTaskPage: React.FC = () => {
                     setValue('projectId', '');
                     setValue('taskCode', '');
                     setValue('departmentCategory', '');
+                    setLastAutoScheduledEmployee(null);
                   }}
                   renderInput={(params) => (
                     <TextField
@@ -666,6 +788,50 @@ export const CreateTaskPage: React.FC = () => {
                         htmlInput: { style: { fontFamily: 'monospace', fontWeight: 600 } }
                       }}
                       helperText="Generated from Part Number & sequence suffix"
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 12, sm: 3 }}>
+                    <TextField
+                      label="Part Estimated Hours (Read Only)"
+                      value={partEstimatedHours !== null ? `${partEstimatedHours} hrs` : '—'}
+                      fullWidth
+                      size="small"
+                      disabled
+                      slotProps={{ inputLabel: { shrink: true } }}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 12, sm: 3 }}>
+                    <TextField
+                      label="Remaining Hours Budget (Read Only)"
+                      value={
+                        remainingPartHours !== null
+                          ? `${remainingPartHours} hrs (${otherTasksAllocatedHours} hrs used)`
+                          : '—'
+                      }
+                      fullWidth
+                      size="small"
+                      disabled
+                      slotProps={{ inputLabel: { shrink: true } }}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 12, sm: 3 }}>
+                    <TextField
+                      label="Part Start Date (Read Only)"
+                      value={projectPlannedStartDate ?? '—'}
+                      fullWidth
+                      size="small"
+                      disabled
+                      slotProps={{ inputLabel: { shrink: true } }}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 12, sm: 3 }}>
+                    <TextField
+                      label="Part End Date (Read Only)"
+                      value={projectPlannedEndDate ?? '—'}
+                      fullWidth
+                      size="small"
+                      disabled
+                      slotProps={{ inputLabel: { shrink: true } }}
                     />
                   </Grid>
                 </>
@@ -824,10 +990,15 @@ export const CreateTaskPage: React.FC = () => {
                       fullWidth
                       size="small"
                       error={!!errors.estimatedHours}
-                      helperText={errors.estimatedHours?.message}
+                      helperText={
+                        errors.estimatedHours?.message ||
+                        (partEstimatedHours !== null
+                          ? `Part Budget: ${partEstimatedHours}h total | ${remainingPartHours}h remaining`
+                          : undefined)
+                      }
                       slotProps={{
                         inputLabel: { shrink: true },
-                        htmlInput: { min: 0, step: 0.5 },
+                        htmlInput: { min: 0, max: remainingPartHours ?? undefined, step: 0.5 },
                       }}
                     />
                   )}
@@ -894,11 +1065,16 @@ export const CreateTaskPage: React.FC = () => {
                       fullWidth
                       size="small"
                       error={!!errors.plannedStartDate}
-                      helperText={errors.plannedStartDate?.message}
+                      helperText={
+                        errors.plannedStartDate?.message ??
+                        (projectPlannedStartDate || projectPlannedEndDate
+                          ? `${projectPlannedStartDate ? `Min: ${projectPlannedStartDate}` : ''}${projectPlannedStartDate && projectPlannedEndDate ? ' | ' : ''}${projectPlannedEndDate ? `Max: ${projectPlannedEndDate}` : ''}`
+                          : undefined)
+                      }
                       slotProps={{
                         inputLabel: { shrink: true },
                         htmlInput: {
-                          min: isEditMode ? undefined : today,
+                          min: minStartDate,
                           max: projectPlannedEndDate ?? undefined,
                         },
                       }}
@@ -924,7 +1100,7 @@ export const CreateTaskPage: React.FC = () => {
                       slotProps={{
                         inputLabel: { shrink: true },
                         htmlInput: {
-                          min: isEditMode ? undefined : (plannedStartDate || today),
+                          min: !isEditMode ? (plannedStartDate || minStartDate) : (plannedStartDate || projectPlannedStartDate || undefined),
                           max: projectPlannedEndDate ?? undefined,
                         },
                       }}
@@ -950,7 +1126,7 @@ export const CreateTaskPage: React.FC = () => {
                       slotProps={{
                         inputLabel: { shrink: true },
                         htmlInput: {
-                          min: isEditMode ? undefined : today,
+                          min: minStartDate,
                           max: projectPlannedEndDate ?? undefined,
                         },
                       }}
@@ -969,7 +1145,11 @@ export const CreateTaskPage: React.FC = () => {
                       color: isCapacityExceeded ? 'error.main' : 'success.main',
                     }}
                   >
-                    Available Capacity: {availableCapacity} Hours | Estimated Effort: {estimatedHours || 0} Hours
+                    {usingEmployeeCapacity
+                      ? bookedHoursForRange > 0
+                        ? `Available Capacity for ${selectedAssigneeName}: ${availableCapacity} Hours (${calendarCapacityForRange}h calendar - ${bookedHoursForRange}h booked @ ${effectiveDailyHours}h/day) | Estimated Effort: ${estimatedHours || 0} Hours`
+                        : `Available Capacity for ${selectedAssigneeName}: ${availableCapacity} Hours (${effectiveDailyHours}h/day) | Estimated Effort: ${estimatedHours || 0} Hours`
+                      : `Available Capacity: ${availableCapacity} Hours${effectiveDailyHours ? ` (${effectiveDailyHours}h/day)` : ''} | Estimated Effort: ${estimatedHours || 0} Hours`}
                   </Typography>
                 </Grid>
               )}
@@ -1023,7 +1203,7 @@ export const CreateTaskPage: React.FC = () => {
             variant="contained"
             color="primary"
             startIcon={isSubmitting ? <CircularProgress size={16} color="inherit" /> : <SaveIcon />}
-            disabled={isSubmitting || isCapacityExceeded}
+            disabled={isSubmitting || isCapacityExceeded || isPartBudgetExceeded}
           >
             {isSubmitting ? (isEditMode ? 'Saving...' : 'Creating...') : (isEditMode ? 'Save Changes' : 'Create Task')}
           </Button>

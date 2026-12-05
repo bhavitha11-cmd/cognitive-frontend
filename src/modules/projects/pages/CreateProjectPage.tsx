@@ -67,7 +67,7 @@ const formSchema = z
     estimatedHours: z.coerce.number().min(0, 'Estimated hours must be >= 0'),
     contractHours: z.coerce.number().min(0).optional(),
     invoiceStatus: z.string(),
-    tokForm: z.string().optional(),
+    tokForm: z.string().trim().min(1, 'TOK Form Reference is required'),
     feedbackStatus: z.string(),
   })
   .refine(
@@ -136,6 +136,7 @@ export const CreateProjectPage: React.FC = () => {
     watch,
     setError,
     clearErrors,
+    trigger,
     formState: { errors, isSubmitting },
   } = useForm<FormInputs>({
     resolver: zodResolver(formSchema),
@@ -405,16 +406,25 @@ export const CreateProjectPage: React.FC = () => {
           <CardContent>
             <Grid container spacing={3}>
               <Grid size={{ xs: 12, sm: 4 }}>
+                <Typography
+                  component="label"
+                  htmlFor="part-number"
+                  variant="caption"
+                  sx={{ mb: 0.5, display: 'block', fontWeight: 600 }}
+                >
+                  Part Number *
+                </Typography>
                 <Controller
                   name="partNumber"
                   control={control}
                   render={({ field }) => (
                     <TextField
                       {...field}
-                      label="Part Number *"
+                      id="part-number"
                       placeholder="e.g. PART-A"
                       fullWidth
                       size="small"
+                      required
                       error={!!errors.partNumber}
                       helperText={errors.partNumber?.message}
                     />
@@ -423,16 +433,25 @@ export const CreateProjectPage: React.FC = () => {
               </Grid>
 
               <Grid size={{ xs: 12, sm: 4 }}>
+                <Typography
+                  component="label"
+                  htmlFor="part-name"
+                  variant="caption"
+                  sx={{ mb: 0.5, display: 'block', fontWeight: 600 }}
+                >
+                  Part Name *
+                </Typography>
                 <Controller
                   name="partName"
                   control={control}
                   render={({ field }) => (
                     <TextField
                       {...field}
-                      label="Part Name *"
+                      id="part-name"
                       placeholder="e.g. Design Drafting"
                       fullWidth
                       size="small"
+                      required
                       error={!!errors.partName}
                       helperText={errors.partName?.message}
                     />
@@ -558,6 +577,10 @@ export const CreateProjectPage: React.FC = () => {
                   render={({ field }) => (
                     <TextField
                       {...field}
+                      onChange={(event) => {
+                        field.onChange(event);
+                        void trigger('plannedEndDate');
+                      }}
                       type="date"
                       label="Planned Start Date"
                       fullWidth
@@ -575,11 +598,18 @@ export const CreateProjectPage: React.FC = () => {
                   render={({ field }) => (
                     <TextField
                       {...field}
+                      onChange={(event) => {
+                        field.onChange(event);
+                        void trigger('plannedEndDate');
+                      }}
                       type="date"
                       label="Planned End Date"
                       fullWidth
                       size="small"
-                      slotProps={{ inputLabel: { shrink: true } }}
+                      slotProps={{
+                        inputLabel: { shrink: true },
+                        htmlInput: { min: plannedStartDate || undefined },
+                      }}
                       error={!!errors.plannedEndDate}
                       helperText={errors.plannedEndDate?.message}
                     />
@@ -688,16 +718,27 @@ export const CreateProjectPage: React.FC = () => {
               </Grid>
 
               <Grid size={{ xs: 12, sm: 4 }}>
+                <Typography
+                  component="label"
+                  htmlFor="tok-form-reference"
+                  variant="caption"
+                  sx={{ mb: 0.5, display: 'block', fontWeight: 600 }}
+                >
+                  TOK Form Reference *
+                </Typography>
                 <Controller
                   name="tokForm"
                   control={control}
                   render={({ field }) => (
                     <TextField
                       {...field}
-                      label="TOK Form Reference"
+                      id="tok-form-reference"
                       placeholder="e.g. TOK-2026-001"
                       fullWidth
                       size="small"
+                      required
+                      error={!!errors.tokForm}
+                      helperText={errors.tokForm?.message}
                     />
                   )}
                 />

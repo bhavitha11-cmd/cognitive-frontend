@@ -188,6 +188,64 @@ export const useGetNextTaskCode = (projectId: string) => {
   });
 };
 
+export interface EmployeeAvailability {
+  employeeId: string;
+  workingHoursPerDay: number;
+  minStartDate: string;
+  firstWorkingDate: string;
+  bookedOnFirstWorkingDate: number;
+  recommendedStartDate: string;
+  freeOnRecommendedStart: number;
+  recommendedEndDate: string;
+  suggestedEndDateForStart: string | null;
+  calendarCapacity: number;
+  bookedHours: number;
+  availableCapacity: number;
+}
+
+export const useGetEmployeeAvailability = (
+  employeeId?: string,
+  params?: {
+    minStartDate?: string;
+    startDate?: string;
+    endDate?: string;
+    hours?: number;
+    excludeTaskId?: string;
+  }
+) => {
+  return useQuery<EmployeeAvailability>({
+    queryKey: ['tasks', 'employee-availability', employeeId, params],
+    queryFn: async () => {
+      const queryParams: Record<string, any> = {};
+      if (params?.minStartDate) queryParams.min_start_date = params.minStartDate;
+      if (params?.startDate) queryParams.start_date = params.startDate;
+      if (params?.endDate) queryParams.end_date = params.endDate;
+      if (params?.hours !== undefined && params.hours > 0) queryParams.hours = params.hours;
+      if (params?.excludeTaskId) queryParams.exclude_task_id = params.excludeTaskId;
+
+      const response = await api.get(`/tasks/employee-availability/${employeeId}`, {
+        params: queryParams,
+      });
+      const raw = response.data?.data || response.data;
+      return {
+        employeeId: raw.employee_id,
+        workingHoursPerDay: raw.working_hours_per_day ?? 0,
+        minStartDate: raw.min_start_date,
+        firstWorkingDate: raw.first_working_date,
+        bookedOnFirstWorkingDate: raw.booked_on_first_working_date ?? 0,
+        recommendedStartDate: raw.recommended_start_date,
+        freeOnRecommendedStart: raw.free_on_recommended_start ?? 0,
+        recommendedEndDate: raw.recommended_end_date,
+        suggestedEndDateForStart: raw.suggested_end_date_for_start ?? null,
+        calendarCapacity: raw.calendar_capacity ?? 0,
+        bookedHours: raw.booked_hours ?? 0,
+        availableCapacity: raw.available_capacity ?? 0,
+      };
+    },
+    enabled: !!employeeId,
+  });
+};
+
 // ==========================================
 // 4. GET SCOPE OF WORK
 // ==========================================
@@ -221,6 +279,8 @@ export const useCreateTask = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['project-details-by-part'] });
+      queryClient.invalidateQueries({ queryKey: ['parts'] });
     },
   });
 };
@@ -258,6 +318,8 @@ export const useUpdateTask = () => {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       queryClient.invalidateQueries({ queryKey: ['tasks', variables.id] });
+      queryClient.invalidateQueries({ queryKey: ['project-details-by-part'] });
+      queryClient.invalidateQueries({ queryKey: ['parts'] });
     },
   });
 };
@@ -279,6 +341,8 @@ export const useUpdateTaskStatus = () => {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       queryClient.invalidateQueries({ queryKey: ['tasks', variables.id] });
+      queryClient.invalidateQueries({ queryKey: ['project-details-by-part'] });
+      queryClient.invalidateQueries({ queryKey: ['parts'] });
     },
   });
 };
@@ -295,6 +359,8 @@ export const useDeleteTask = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['project-details-by-part'] });
+      queryClient.invalidateQueries({ queryKey: ['parts'] });
     },
   });
 };
@@ -314,6 +380,8 @@ export const useToggleTaskActive = () => {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       queryClient.invalidateQueries({ queryKey: ['tasks', variables.id] });
+      queryClient.invalidateQueries({ queryKey: ['project-details-by-part'] });
+      queryClient.invalidateQueries({ queryKey: ['parts'] });
     },
   });
 };

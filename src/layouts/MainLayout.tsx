@@ -122,17 +122,28 @@ const LiveClock: React.FC = React.memo(() => {
       sx={{
         display: { xs: 'none', md: 'flex' },
         alignItems: 'center',
-        gap: 0.5,
-        px: 1,
+        justifyContent: 'center',
+        gap: 0.75,
+        px: 1.25,
         py: 0.5,
         borderRadius: 1,
         border: '1px solid',
         borderColor: 'divider',
         mr: 1,
+        minWidth: 124,
+        flexShrink: 0,
       }}
     >
       <AccessTimeIcon fontSize="small" color="action" />
-      <Typography variant="body2" sx={{ fontWeight: 600 }} color="textSecondary">
+      <Typography
+        variant="body2"
+        sx={{
+          fontWeight: 600,
+          fontVariantNumeric: 'tabular-nums',
+          whiteSpace: 'nowrap',
+        }}
+        color="textSecondary"
+      >
         {formatTime(currentTime)}
       </Typography>
     </Box>

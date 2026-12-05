@@ -33,6 +33,24 @@ const priorityColor: Record<string, 'default' | 'info' | 'warning' | 'error' | '
   CRITICAL: 'error',
 };
 
+const taskStatusLabel: Record<string, string> = {
+  NOT_STARTED: 'Yet To Start',
+  IN_PROGRESS: 'In Progress',
+  ON_HOLD: 'On Hold',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
+  REOPENED: 'Reopened',
+};
+
+const taskStatusColor: Record<string, 'default' | 'primary' | 'info' | 'warning' | 'success' | 'error'> = {
+  NOT_STARTED: 'default',
+  IN_PROGRESS: 'primary',
+  ON_HOLD: 'warning',
+  COMPLETED: 'success',
+  CANCELLED: 'error',
+  REOPENED: 'info',
+};
+
 const PartDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -306,6 +324,80 @@ const PartDetailPage: React.FC = () => {
           </Box>
         </Paper>
       )}
+
+      {/* Task Details Breakdown Table */}
+      <Paper variant="outlined" sx={{ p: 2, mt: 2 }}>
+        <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 2 }}>
+          Task Details ({stats?.task_stats?.length ?? 0})
+        </Typography>
+        {stats?.task_stats && stats.task_stats.length > 0 ? (
+          <Box sx={{ overflowX: 'auto' }}>
+            <Table size="small">
+              <TableHead>
+                <TableRow sx={{ bgcolor: 'action.hover' }}>
+                  <TableCell sx={{ fontWeight: 600 }}>Task Code</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>Task Name</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>Team</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>Assignee(s)</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>Status</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>Planned Dates</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>Actual Dates</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }} align="right">Planned (hrs)</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }} align="right">Actual (hrs)</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }} align="right">Completed (hrs)</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }} align="right">Remaining (hrs)</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }} align="right">Completion %</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {stats.task_stats.map((task: any) => (
+                  <TableRow key={task.id} sx={{ '&:last-child td, &:last-child th': { border: 0 } }}>
+                    <TableCell component="th" scope="row" sx={{ fontWeight: 600, fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
+                      {task.task_code}
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 500 }}>{task.title}</TableCell>
+                    <TableCell>{task.team_name ?? '—'}</TableCell>
+                    <TableCell>
+                      {task.assignees && task.assignees.length > 0 ? task.assignees.join(', ') : 'Unassigned'}
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        label={taskStatusLabel[task.status] ?? task.status}
+                        color={taskStatusColor[task.status] ?? 'default'}
+                        size="small"
+                        sx={{ fontWeight: 600, fontSize: '0.72rem', height: 22 }}
+                      />
+                    </TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      {task.planned_start_date || task.planned_end_date
+                        ? `${task.planned_start_date ?? '—'} → ${task.planned_end_date ?? '—'}`
+                        : '—'}
+                    </TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      {task.actual_start_date || task.actual_end_date
+                        ? `${task.actual_start_date ?? '—'} → ${task.actual_end_date ?? '—'}`
+                        : '—'}
+                    </TableCell>
+                    <TableCell align="right">{task.planned_hours}</TableCell>
+                    <TableCell align="right">{task.actual_hours}</TableCell>
+                    <TableCell align="right">{task.completed_hours}</TableCell>
+                    <TableCell align="right">{task.remaining_hours}</TableCell>
+                    <TableCell align="right">
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        {task.completion_pct}%
+                      </Typography>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Box>
+        ) : (
+          <Typography variant="body2" color="textSecondary">
+            No tasks found for this part yet.
+          </Typography>
+        )}
+      </Paper>
     </Box>
   );
 };
