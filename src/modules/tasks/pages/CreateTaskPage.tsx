@@ -234,7 +234,7 @@ export const CreateTaskPage: React.FC = () => {
     : (projectPlannedStartDate ?? undefined);
 
   // Query backend employee availability (uses calendar_settings.working_hours_per_day + WorkingDayEngine rules)
-  const { data: employeeAvailability } = useGetEmployeeAvailability(
+  const { data: employeeAvailability, isFetching: isAvailabilityFetching } = useGetEmployeeAvailability(
     watchedAssignedEmployeeId || undefined,
     {
       minStartDate,
@@ -312,7 +312,7 @@ export const CreateTaskPage: React.FC = () => {
   );
   const usingEmployeeCapacity = !!(watchedAssignedEmployeeId && employeeAvailability);
   const capacityLoaded = usingEmployeeCapacity
-    ? !!(plannedStartDate && plannedEndDate)
+    ? !!(plannedStartDate && plannedEndDate) && !isAvailabilityFetching
     : availableCapacityRaw !== undefined;
   const availableCapacity = usingEmployeeCapacity
     ? employeeAvailability.availableCapacity
