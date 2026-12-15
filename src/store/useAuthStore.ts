@@ -61,6 +61,7 @@ interface AuthState {
   permissions: PermissionDetail[];
   modulePermissions: ModulePermissionDetail[];
   dataAccessLevel: DataAccessLevel;
+  isSuperAdminFlag: boolean;
   isAuthenticated: boolean;
   mustChangePassword: boolean;
 
@@ -88,14 +89,15 @@ export const useAuthStore = create<AuthState>()(
       permissions: [],
       modulePermissions: [],
       dataAccessLevel: 'SELF' as DataAccessLevel,
+      isSuperAdminFlag: false,
       isAuthenticated: false,
       mustChangePassword: false,
 
       // ── Computed helpers ──────────────────────────────────────────────────
 
       isSuperAdmin: () => {
-        const { roleCodes } = get();
-        return roleCodes.some((code) => SUPER_ADMIN_CODES.has(code));
+        const { isSuperAdminFlag, roleCodes } = get();
+        return isSuperAdminFlag || roleCodes.some((code) => SUPER_ADMIN_CODES.has(code));
       },
 
       hasPermission: (moduleOrFeature: string, action: string) => {
@@ -186,6 +188,7 @@ export const useAuthStore = create<AuthState>()(
         const permissions: PermissionDetail[] = profile?.permissions || [];
         const modulePermissions: ModulePermissionDetail[] = profile?.module_permissions || [];
         const dataAccessLevel: DataAccessLevel = profile?.data_access_level || 'SELF';
+        const isSuperAdminFlag = Boolean(profile?.is_super_admin);
         const mustChangePassword = mustChangePasswordParam !== undefined
           ? mustChangePasswordParam
           : (profile?.must_change_password || employee?.must_change_password || false);
@@ -203,6 +206,7 @@ export const useAuthStore = create<AuthState>()(
           permissions,
           modulePermissions,
           dataAccessLevel,
+          isSuperAdminFlag,
           isAuthenticated: true,
           mustChangePassword,
         });
@@ -224,6 +228,7 @@ export const useAuthStore = create<AuthState>()(
           permissions: [],
           modulePermissions: [],
           dataAccessLevel: 'SELF',
+          isSuperAdminFlag: false,
           isAuthenticated: false,
           mustChangePassword: false,
         });
@@ -283,6 +288,7 @@ export const useAuthStore = create<AuthState>()(
             permissions: profile?.permissions || [],
             modulePermissions: profile?.module_permissions || [],
             dataAccessLevel: profile?.data_access_level || 'SELF',
+            isSuperAdminFlag: Boolean(profile?.is_super_admin),
             isAuthenticated: true,
             mustChangePassword: profile?.must_change_password || false,
           });
@@ -314,6 +320,7 @@ export const useAuthStore = create<AuthState>()(
               permissions: profile.permissions || [],
               modulePermissions: profile.module_permissions || [],
               dataAccessLevel: profile.data_access_level || 'SELF',
+              isSuperAdminFlag: Boolean(profile?.is_super_admin),
               mustChangePassword: profile.must_change_password || false,
             });
           }
@@ -332,6 +339,7 @@ export const useAuthStore = create<AuthState>()(
         permissions: state.permissions,
         modulePermissions: state.modulePermissions,
         dataAccessLevel: state.dataAccessLevel,
+        isSuperAdminFlag: state.isSuperAdminFlag,
         isAuthenticated: state.isAuthenticated,
         mustChangePassword: state.mustChangePassword,
       }),

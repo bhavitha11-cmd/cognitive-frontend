@@ -23,7 +23,10 @@ import { useGetDepartmentsLookup, useGetTeamsLookup } from '../../hr/services/hr
 
 export const EmployeePerformanceDashboard: React.FC = () => {
   const { hasPermission } = useAuthStore();
-  const canViewPerformance = hasPermission('HR', 'view') || hasPermission('Analytics', 'view');
+  const canViewPerformance =
+    hasPermission('employee_performance', 'view') ||
+    hasPermission('HR', 'view') ||
+    hasPermission('Analytics', 'view');
 
   // ── Month options (last 12 months) ────────────────────────────────────────────
   const monthOptions = useMemo(() => {

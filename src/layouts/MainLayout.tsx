@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigate, Link } from 'react-router';
 import {
   Box,
@@ -185,8 +185,10 @@ export const MainLayout: React.FC = () => {
   const authHasPermission = useAuthStore((s) => s.hasPermission);
   const authLogout = useAuthStore((s) => s.logout);
   const hydrateFromStorage = useAuthStore((s) => s.hydrateFromStorage);
+  const refreshProfile = useAuthStore((s) => s.refreshProfile);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const mustChangePassword = useAuthStore((s) => s.mustChangePassword);
+  const profileRefreshedRef = useRef(false);
 
   // Only poll /breaks/active when the user is authenticated to prevent an
   // unauthenticated request that triggers the 401 interceptor, which clears
@@ -210,6 +212,17 @@ export const MainLayout: React.FC = () => {
       hydrateFromStorage();
     }
   }, [isAuthenticated, hydrateFromStorage]);
+
+  // Refresh profile once on mount when authenticated so edited role permissions apply on page reload
+  useEffect(() => {
+    if (isAuthenticated && !profileRefreshedRef.current) {
+      profileRefreshedRef.current = true;
+      void refreshProfile();
+    }
+    if (!isAuthenticated) {
+      profileRefreshedRef.current = false;
+    }
+  }, [isAuthenticated, refreshProfile]);
 
   const modulePermissions = useAuthStore((s) => s.modulePermissions) || [];
 

@@ -69,7 +69,7 @@ export const router = createBrowserRouter([
           {
             path: 'executive',
             element: (
-              <ProtectedRoute module="Analytics" action="view">
+              <ProtectedRoute module={['executive_dashboard', 'Analytics']} action="view">
                 {lazyLoad(() => import('../modules/dashboard/pages/ExecutiveDashboard'), 'dashboard')}
               </ProtectedRoute>
             ),
@@ -81,7 +81,7 @@ export const router = createBrowserRouter([
           {
             path: 'team-leader',
             element: (
-              <ProtectedRoute module="Dashboard" action="view">
+              <ProtectedRoute module="team_leader_dashboard" action="view">
                 {lazyLoad(() => import('../modules/dashboard/pages/TeamLeaderDashboard'), 'dashboard')}
               </ProtectedRoute>
             ),
@@ -89,7 +89,7 @@ export const router = createBrowserRouter([
           {
             path: 'employee',
             element: (
-              <ProtectedRoute module="Dashboard" action="view">
+              <ProtectedRoute module={['my_dashboard', 'Dashboard']} action="view">
                 {lazyLoad(() => import('../modules/dashboard/pages/EmployeeDashboard'), 'dashboard')}
               </ProtectedRoute>
             ),
@@ -97,7 +97,7 @@ export const router = createBrowserRouter([
           {
             path: 'employee-performance',
             element: (
-              <ProtectedRoute module="HR" action="view">
+              <ProtectedRoute module={['employee_performance', 'HR']} action="view">
                 {lazyLoad(() => import('../modules/dashboard/pages/EmployeePerformanceDashboard'), 'dashboard')}
               </ProtectedRoute>
             ),
@@ -105,7 +105,7 @@ export const router = createBrowserRouter([
           {
             path: 'employee-load',
             element: (
-              <ProtectedRoute module="Dashboard" action="view">
+              <ProtectedRoute module={['employee_load_chart', 'Analytics']} action="view">
                 {lazyLoad(() => import('../modules/dashboard/pages/EmployeeLoadPage'), 'dashboard')}
               </ProtectedRoute>
             ),

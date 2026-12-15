@@ -144,14 +144,42 @@ const mapCalendarEvent = (e: any): CalendarEvent => ({
 });
 
 export const useCanViewAnalytics = () =>
-  useAuthStore((s) => {
-    const isSuperAdmin = s.roleCodes.some((c) =>
-      ['ADMIN', 'CEO', 'CHIEF_EXECUTIVE_OFFICER', 'ADMINISTRATOR'].includes(c)
-    );
-    if (isSuperAdmin) return true;
-    const perm = s.permissions.find((p) => p.module_name.toLowerCase() === 'analytics');
-    return perm?.can_view ?? false;
-  });
+  useAuthStore(
+    (s) =>
+      s.isSuperAdmin() ||
+      s.hasPermission('Analytics', 'view') ||
+      s.hasPermission('private_dashboard', 'view') ||
+      s.hasPermission('executive_dashboard', 'view') ||
+      s.hasPermission('Reports', 'view')
+  );
+
+export const useCanViewExecutive = () =>
+  useAuthStore(
+    (s) =>
+      s.isSuperAdmin() ||
+      s.hasPermission('executive_dashboard', 'view') ||
+      s.hasPermission('Analytics', 'view')
+  );
+
+export const useCanViewTeamLeader = () =>
+  useAuthStore(
+    (s) =>
+      s.isSuperAdmin() ||
+      s.hasPermission('team_leader_dashboard', 'view') ||
+      (s.modulePermissions.length === 0 && s.hasPermission('Dashboard', 'view'))
+  );
+
+export const useCanViewTaskDeadlines = () =>
+  useAuthStore(
+    (s) =>
+      s.isSuperAdmin() ||
+      s.hasPermission('Analytics', 'view') ||
+      s.hasPermission('private_dashboard', 'view') ||
+      s.hasPermission('executive_dashboard', 'view') ||
+      s.hasPermission('team_leader_dashboard', 'view') ||
+      s.hasPermission('Calendar', 'view') ||
+      s.hasPermission('Reports', 'view')
+  );
 
 export const useGetDashboardStats = () => {
   const enabled = useCanViewAnalytics();
@@ -211,7 +239,7 @@ export const useGetDepartmentLoad = () => {
 };
 
 export const useGetOverdueTasks = () => {
-  const enabled = useCanViewAnalytics();
+  const enabled = useCanViewTaskDeadlines();
   return useQuery({
     queryKey: ['dashboard', 'overdue-tasks'],
     enabled,
@@ -226,7 +254,7 @@ export const useGetOverdueTasks = () => {
 };
 
 export const useGetUpcomingDeadlines = (days: number = 14) => {
-  const enabled = useCanViewAnalytics();
+  const enabled = useCanViewTaskDeadlines();
   return useQuery({
     queryKey: ['dashboard', 'upcoming-deadlines', days],
     enabled,
@@ -269,10 +297,17 @@ export const useGetScopeDistribution = () => {
 };
 
 export const useGetCalendarEvents = (fromDate: string, toDate: string) => {
-  const enabled = useCanViewAnalytics();
+  const canViewCalendarEvents = useAuthStore(
+    (s) =>
+      s.isSuperAdmin() ||
+      s.hasPermission('Analytics', 'view') ||
+      s.hasPermission('private_dashboard', 'view') ||
+      s.hasPermission('executive_dashboard', 'view') ||
+      s.hasPermission('Calendar', 'view')
+  );
   return useQuery({
     queryKey: ['dashboard', 'calendar-events', fromDate, toDate],
-    enabled: enabled && !!fromDate && !!toDate,
+    enabled: canViewCalendarEvents && !!fromDate && !!toDate,
     retry: false,
     queryFn: async () => {
       const res = await api.get<ApiResponse<any>>('/analytics/calendar-events', { params: { from_date: fromDate, to_date: toDate } });
@@ -285,7 +320,7 @@ export const useGetCalendarEvents = (fromDate: string, toDate: string) => {
 
 // --- New Executive Dashboard Hooks ---
 export const useGetExecutiveSummary = (fromDate?: string, toDate?: string) => {
-  const enabled = useCanViewAnalytics();
+  const enabled = useCanViewExecutive();
   return useQuery({
     queryKey: ['dashboard', 'executive', 'summary', fromDate, toDate],
     enabled,
@@ -307,7 +342,7 @@ export const useGetExecutiveSummary = (fromDate?: string, toDate?: string) => {
 };
 
 export const useGetExecutiveCharts = (fromDate?: string, toDate?: string) => {
-  const enabled = useCanViewAnalytics();
+  const enabled = useCanViewExecutive();
   return useQuery({
     queryKey: ['dashboard', 'executive', 'charts', fromDate, toDate],
     enabled,
@@ -329,7 +364,7 @@ export const useGetExecutiveCharts = (fromDate?: string, toDate?: string) => {
 };
 
 export const useGetExecutiveAlerts = () => {
-  const enabled = useCanViewAnalytics();
+  const enabled = useCanViewExecutive();
   return useQuery({
     queryKey: ['dashboard', 'executive', 'alerts'],
     enabled,
@@ -348,7 +383,7 @@ export const useGetExecutiveAlerts = () => {
 };
 
 export const useGetExecutiveRecentProjects = () => {
-  const enabled = useCanViewAnalytics();
+  const enabled = useCanViewExecutive();
   return useQuery({
     queryKey: ['dashboard', 'executive', 'recent-projects'],
     enabled,
@@ -367,7 +402,7 @@ export const useGetExecutiveRecentProjects = () => {
 };
 
 export const useGetExecutiveRecentActivities = () => {
-  const enabled = useCanViewAnalytics();
+  const enabled = useCanViewExecutive();
   return useQuery({
     queryKey: ['dashboard', 'executive', 'recent-activities'],
     enabled,
@@ -387,7 +422,7 @@ export const useGetExecutiveRecentActivities = () => {
 
 // --- New Executive Drilldown Hooks ---
 export const useGetExecutiveTeamPerformance = (fromDate?: string, toDate?: string) => {
-  const enabled = useCanViewAnalytics();
+  const enabled = useCanViewExecutive();
   return useQuery({
     queryKey: ['dashboard', 'executive', 'team-performance', fromDate, toDate],
     enabled,
@@ -404,7 +439,7 @@ export const useGetExecutiveTeamPerformance = (fromDate?: string, toDate?: strin
 };
 
 export const useGetExecutiveClientPerformance = (fromDate?: string, toDate?: string) => {
-  const enabled = useCanViewAnalytics();
+  const enabled = useCanViewExecutive();
   return useQuery({
     queryKey: ['dashboard', 'executive', 'client-performance', fromDate, toDate],
     enabled,
@@ -421,7 +456,7 @@ export const useGetExecutiveClientPerformance = (fromDate?: string, toDate?: str
 };
 
 export const useGetExecutiveIndividualPerformance = (departmentId?: string, teamId?: string, fromDate?: string, toDate?: string) => {
-  const enabled = useCanViewAnalytics();
+  const enabled = useCanViewExecutive();
   return useQuery({
     queryKey: ['dashboard', 'executive', 'individual-performance', departmentId, teamId, fromDate, toDate],
     enabled,
@@ -440,7 +475,7 @@ export const useGetExecutiveIndividualPerformance = (departmentId?: string, team
 };
 
 export const useGetExecutiveProjectList = (departmentId?: string, teamId?: string, fromDate?: string, toDate?: string) => {
-  const enabled = useCanViewAnalytics();
+  const enabled = useCanViewExecutive();
   return useQuery({
     queryKey: ['dashboard', 'executive', 'project-list', departmentId, teamId, fromDate, toDate],
     enabled,
@@ -459,7 +494,7 @@ export const useGetExecutiveProjectList = (departmentId?: string, teamId?: strin
 };
 
 export const useGetExecutiveTaskSummary = (departmentId?: string, teamId?: string, fromDate?: string, toDate?: string) => {
-  const enabled = useCanViewAnalytics();
+  const enabled = useCanViewExecutive();
   return useQuery({
     queryKey: ['dashboard', 'executive', 'task-summary', departmentId, teamId, fromDate, toDate],
     enabled,
@@ -516,7 +551,7 @@ export const useGetProjectCharts = (projectId?: string) => {
 
 // --- New Team Leader Dashboard Hooks ---
 export const useGetTeamLeadSummary = () => {
-  const enabled = useAuthStore((s) => s.isSuperAdmin() || s.hasPermission('Dashboard', 'view'));
+  const enabled = useCanViewTeamLeader();
   return useQuery({
     queryKey: ['dashboard', 'team-lead', 'summary'],
     enabled,
@@ -535,7 +570,7 @@ export const useGetTeamLeadSummary = () => {
 };
 
 export const useGetTeamLeadCharts = () => {
-  const enabled = useAuthStore((s) => s.isSuperAdmin() || s.hasPermission('Dashboard', 'view'));
+  const enabled = useCanViewTeamLeader();
   return useQuery({
     queryKey: ['dashboard', 'team-lead', 'charts'],
     enabled,
@@ -554,7 +589,7 @@ export const useGetTeamLeadCharts = () => {
 };
 
 export const useGetTeamLeadAttendance = () => {
-  const enabled = useAuthStore((s) => s.isSuperAdmin() || s.hasPermission('Dashboard', 'view'));
+  const enabled = useCanViewTeamLeader();
   return useQuery({
     queryKey: ['dashboard', 'team-lead', 'attendance'],
     enabled,
@@ -574,7 +609,7 @@ export const useGetTeamLeadAttendance = () => {
 
 // --- New Employee Dashboard Hooks ---
 export const useGetEmployeeSummary = (fromDate?: string, toDate?: string) => {
-  const enabled = useAuthStore((s) => s.isSuperAdmin() || s.hasPermission('Dashboard', 'view'));
+  const enabled = useAuthStore((s) => s.isSuperAdmin() || s.hasPermission('my_dashboard', 'view') || s.hasPermission('Dashboard', 'view'));
   return useQuery({
     queryKey: ['dashboard', 'employee', 'summary', fromDate, toDate],
     enabled,
@@ -596,7 +631,7 @@ export const useGetEmployeeSummary = (fromDate?: string, toDate?: string) => {
 };
 
 export const useGetEmployeeCharts = (fromDate?: string, toDate?: string) => {
-  const enabled = useAuthStore((s) => s.isSuperAdmin() || s.hasPermission('Dashboard', 'view'));
+  const enabled = useAuthStore((s) => s.isSuperAdmin() || s.hasPermission('my_dashboard', 'view') || s.hasPermission('Dashboard', 'view'));
   return useQuery({
     queryKey: ['dashboard', 'employee', 'charts', fromDate, toDate],
     enabled,
@@ -619,7 +654,9 @@ export const useGetEmployeeCharts = (fromDate?: string, toDate?: string) => {
 
 // --- New Employee Performance Dashboard Hooks ---
 export const useGetPerformanceRankings = (departmentId?: string, teamId?: string, fromDate?: string, toDate?: string) => {
-  const enabled = useAuthStore((s) => s.isSuperAdmin() || s.hasPermission('HR', 'view'));
+  const enabled = useAuthStore(
+    (s) => s.isSuperAdmin() || s.hasPermission('employee_performance', 'view') || s.hasPermission('HR', 'view')
+  );
   return useQuery({
     queryKey: ['dashboard', 'performance', 'rankings', departmentId, teamId, fromDate, toDate],
     enabled,

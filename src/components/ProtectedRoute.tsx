@@ -6,8 +6,8 @@ import { AccessDeniedPage } from './AccessDeniedPage';
 
 interface ProtectedRouteProps {
   children?: React.ReactNode;
-  module?: string;      // e.g. "HR", "Projects"
-  action?: string;      // e.g. "view", "create"
+  module?: string | string[]; // e.g. "HR", "Projects", or ["executive_dashboard", "Analytics"]
+  action?: string;            // e.g. "view", "create"
 }
 
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
@@ -57,7 +57,8 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   // If a module/action guard is specified, check permissions
   if (module && isAuthenticated) {
-    if (!hasPermission(module, action)) {
+    const modules = Array.isArray(module) ? module : [module];
+    if (!modules.some((m) => hasPermission(m, action))) {
       return <AccessDeniedPage />;
     }
   }
