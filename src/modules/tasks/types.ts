@@ -5,6 +5,8 @@ export interface Task {
   description?: string;
   projectId: string;
   projectName?: string;
+  partNumber?: string;
+  partName?: string;
   parentTaskId?: string;
   scopeOfWorkId?: string;
   scopeName?: string;

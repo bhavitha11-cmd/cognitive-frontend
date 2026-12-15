@@ -185,7 +185,11 @@ export const router = createBrowserRouter([
           },
           {
             path: ':id/edit',
-            element: lazyLoad(() => import('../modules/tasks/pages/CreateTaskPage'), 'form'),
+            element: (
+              <ProtectedRoute module="Tasks" action="edit">
+                {lazyLoad(() => import('../modules/tasks/pages/CreateTaskPage'), 'form')}
+              </ProtectedRoute>
+            ),
           },
         ],
       },

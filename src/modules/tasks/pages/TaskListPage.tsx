@@ -164,6 +164,14 @@ const TaskDetailModal: React.FC<TaskDetailModalProps> = ({ task, open, onClose }
           </Grid>
           <Grid size={{ xs: 6, sm: 3 }}>
             <Typography variant="caption" color="textSecondary">
+              Part
+            </Typography>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+              {[task.partNumber, task.partName].filter(Boolean).join(' — ') || '—'}
+            </Typography>
+          </Grid>
+          <Grid size={{ xs: 6, sm: 3 }}>
+            <Typography variant="caption" color="textSecondary">
               Scope
             </Typography>
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
@@ -420,6 +428,8 @@ export const TaskListPage: React.FC = () => {
         const matches =
           t.taskCode.toLowerCase().includes(q) ||
           t.title.toLowerCase().includes(q) ||
+          (t.partNumber && t.partNumber.toLowerCase().includes(q)) ||
+          (t.partName && t.partName.toLowerCase().includes(q)) ||
           (t.projectName && t.projectName.toLowerCase().includes(q)) ||
           (t.assignedToName && t.assignedToName.toLowerCase().includes(q));
         if (!matches) return false;
@@ -502,15 +512,22 @@ export const TaskListPage: React.FC = () => {
     },
     {
       id: 'projectName',
-      label: 'Project',
-      getValue: (row) => row.projectName || row.projectId || '—',
+      label: 'Part / Project',
+      getValue: (row) => `${row.partNumber || ''} ${row.partName || ''} ${row.projectName || row.projectId || '—'}`.trim(),
       render: (row) => (
-        <Chip
-          label={row.projectName || row.projectId}
-          size="small"
-          variant="outlined"
-          sx={{ fontWeight: 600, fontSize: '0.72rem', maxWidth: 130 }}
-        />
+        <Box sx={{ maxWidth: 180 }}>
+          <Chip
+            label={row.projectName || row.projectId}
+            size="small"
+            variant="outlined"
+            sx={{ fontWeight: 600, fontSize: '0.72rem', maxWidth: 160 }}
+          />
+          {(row.partNumber || row.partName) && (
+            <Typography variant="caption" color="textSecondary" noWrap sx={{ display: 'block', mt: 0.25 }}>
+              {[row.partNumber, row.partName].filter(Boolean).join(' · ')}
+            </Typography>
+          )}
+        </Box>
       ),
     },
     {

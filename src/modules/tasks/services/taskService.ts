@@ -26,6 +26,8 @@ const mapBackendTaskToFrontend = (t: any): Task => ({
   description: t.description || undefined,
   projectId: t.project_id,
   projectName: t.project_name || undefined,
+  partNumber: t.part_number || undefined,
+  partName: t.part_name || undefined,
   parentTaskId: t.parent_task_id || undefined,
   scopeOfWorkId: t.scope_of_work_id || undefined,
   scopeName: t.scope_name || undefined,
@@ -152,7 +154,7 @@ export const useGetProjectDetailsByPart = (partNumber: string) => {
   return useQuery<any>({
     queryKey: ['project-details-by-part', partNumber],
     queryFn: async () => {
-      const response = await api.get(`/parts/${partNumber}/project-details`);
+      const response = await api.get(`/parts/${encodeURIComponent(partNumber)}/project-details`);
       return response.data?.data || response.data;
     },
     enabled: !!partNumber,

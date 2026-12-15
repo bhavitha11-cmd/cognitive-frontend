@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -104,8 +104,14 @@ const SectionLabel: React.FC<{ label: string }> = ({ label }) => (
 
 export const CreateTaskPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { id } = useParams<{ id: string }>();
   const isEditMode = !!id;
+  const rawFrom = (location.state as { from?: unknown } | null)?.from;
+  const returnTo =
+    typeof rawFrom === 'string' && rawFrom.startsWith('/') && !rawFrom.startsWith('//')
+      ? rawFrom
+      : '/tasks';
 
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -443,8 +449,10 @@ export const CreateTaskPage: React.FC = () => {
     if (selectedPartNumber === '') {
       setProjectDetails(null);
       setLookupError(null);
-      setValue('projectId', '');
-      setValue('taskCode', '');
+      if (!isEditMode) {
+        setValue('projectId', '');
+        setValue('taskCode', '');
+      }
       return;
     }
 
@@ -456,10 +464,12 @@ export const CreateTaskPage: React.FC = () => {
       setProjectDetails(null);
       const errMsg = parseError(fetchError) || 'No project is associated with the selected Part Number.';
       setLookupError(errMsg);
-      setValue('projectId', '');
-      setValue('taskCode', '');
+      if (!isEditMode) {
+        setValue('projectId', '');
+        setValue('taskCode', '');
+      }
     }
-  }, [fetchedDetails, fetchError, selectedPartNumber, setValue]);
+  }, [fetchedDetails, fetchError, selectedPartNumber, setValue, isEditMode]);
 
   // Pre-populate form in edit mode
   useEffect(() => {
@@ -482,14 +492,25 @@ export const CreateTaskPage: React.FC = () => {
         assignedEmployeeId: taskToEdit.assignments?.[0]?.employeeId || '',
       });
 
-      // Set selectedPartNumber based on taskCode (e.g. PN-1001-002 -> PN-1001)
+      const matchedPart = projects.find((p) => p.id === taskToEdit.projectId)?.partNumber;
       const parts = taskToEdit.taskCode.split('-');
-      if (parts.length > 1) {
-        const partNumber = parts.slice(0, -1).join('-');
-        setSelectedPartNumber(partNumber);
+      const fallbackPart = parts.length > 1 ? parts.slice(0, -1).join('-') : '';
+      const resolvedPartNumber = taskToEdit.partNumber || matchedPart || fallbackPart;
+      if (resolvedPartNumber) {
+        setSelectedPartNumber(resolvedPartNumber);
       }
     }
   }, [isEditMode, taskToEdit, reset]);
+
+  // Fallback for edit mode if part list finishes loading after taskToEdit
+  useEffect(() => {
+    if (isEditMode && taskToEdit && !selectedPartNumber && projects.length > 0) {
+      const matchedPart = projects.find((p) => p.id === taskToEdit.projectId)?.partNumber;
+      if (matchedPart) {
+        setSelectedPartNumber(matchedPart);
+      }
+    }
+  }, [isEditMode, taskToEdit, selectedPartNumber, projects]);
 
   // Handle auto-generation of task code suffix using server-provided next code
   useEffect(() => {
@@ -591,7 +612,7 @@ export const CreateTaskPage: React.FC = () => {
       } else {
         await createMutation.mutateAsync(payload);
       }
-      navigate('/tasks');
+      navigate(returnTo);
     } catch (err: any) {
       setSubmitError(parseError(err));
     }
@@ -624,7 +645,7 @@ export const CreateTaskPage: React.FC = () => {
           variant="outlined"
           color="secondary"
           startIcon={<CloseIcon />}
-          onClick={() => navigate('/tasks')}
+          onClick={() => navigate(returnTo)}
         >
           Cancel
         </Button>

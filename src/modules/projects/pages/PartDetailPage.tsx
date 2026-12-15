@@ -13,10 +13,14 @@ import {
   TableCell,
   TableHead,
   TableRow,
+  IconButton,
+  Tooltip,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import BarChartOutlinedIcon from '@mui/icons-material/BarChartOutlined';
+import EditIcon from '@mui/icons-material/Edit';
 import { useGetPart, useGetPartStats } from '../services/projectService';
+import { useAuthStore } from '../../../store/useAuthStore';
 
 const statusColor: Record<string, 'default' | 'info' | 'warning' | 'success' | 'error'> = {
   'Yet To Start': 'default',
@@ -54,6 +58,7 @@ const taskStatusColor: Record<string, 'default' | 'primary' | 'info' | 'warning'
 const PartDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const canEditTask = useAuthStore((s) => s.hasPermission('Tasks', 'edit'));
 
   const { data: part, isLoading, isError } = useGetPart(id ?? '');
   const { data: stats, isLoading: statsLoading } = useGetPartStats(id ?? '');
@@ -347,6 +352,9 @@ const PartDetailPage: React.FC = () => {
                   <TableCell sx={{ fontWeight: 600 }} align="right">Completed (hrs)</TableCell>
                   <TableCell sx={{ fontWeight: 600 }} align="right">Remaining (hrs)</TableCell>
                   <TableCell sx={{ fontWeight: 600 }} align="right">Completion %</TableCell>
+                  {canEditTask && (
+                    <TableCell sx={{ fontWeight: 600 }} align="center">Actions</TableCell>
+                  )}
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -387,6 +395,24 @@ const PartDetailPage: React.FC = () => {
                         {task.completion_pct}%
                       </Typography>
                     </TableCell>
+                    {canEditTask && (
+                      <TableCell align="center">
+                        <Tooltip title="Edit Task">
+                          <IconButton
+                            size="small"
+                            aria-label={`Edit task ${task.task_code}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/tasks/${task.id}/edit`, {
+                                state: { from: `/parts/${id}` },
+                              });
+                            }}
+                          >
+                            <EditIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>

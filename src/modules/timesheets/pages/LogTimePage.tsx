@@ -62,6 +62,8 @@ const mapBackendTaskToOption = (t: any): Task => ({
   description: t.description || undefined,
   projectId: t.project_id,
   projectName: t.project_name || undefined,
+  partNumber: t.part_number || undefined,
+  partName: t.part_name || undefined,
   parentTaskId: t.parent_task_id || undefined,
   scopeOfWorkId: t.scope_of_work_id || undefined,
   scopeName: t.scope_name || undefined,

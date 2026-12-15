@@ -194,6 +194,10 @@ export const useUpdateProject = () => {
     onSuccess: (_result, variables) => {
       queryClient.invalidateQueries({ queryKey: ['projects'] });
       queryClient.invalidateQueries({ queryKey: ['projects', variables.id] });
+      queryClient.invalidateQueries({ queryKey: ['parts'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['project-details-by-part'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 };
@@ -287,6 +291,12 @@ export const useUpdatePart = () => {
       queryClient.invalidateQueries({ queryKey: ['parts'] });
       queryClient.invalidateQueries({ queryKey: ['parts', variables.id] });
       queryClient.invalidateQueries({ queryKey: ['projects'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['project-details-by-part'] });
+      queryClient.invalidateQueries({ queryKey: ['gantt', variables.id] });
+      queryClient.invalidateQueries({ queryKey: ['project-dependencies', variables.id] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['time-entries'] });
     },
   });
 };
@@ -303,6 +313,12 @@ export const useUpdatePartStatus = () => {
       queryClient.invalidateQueries({ queryKey: ['parts'] });
       queryClient.invalidateQueries({ queryKey: ['parts', variables.id] });
       queryClient.invalidateQueries({ queryKey: ['projects'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['project-details-by-part'] });
+      queryClient.invalidateQueries({ queryKey: ['gantt', variables.id] });
+      queryClient.invalidateQueries({ queryKey: ['project-dependencies', variables.id] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['time-entries'] });
     },
   });
 };
