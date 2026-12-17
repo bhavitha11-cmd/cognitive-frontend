@@ -736,14 +736,22 @@ export const ExecutiveDashboard: React.FC = () => {
                       <TableCell sx={{ color: '#ffffff', fontWeight: 600 }}>{emp.employeeName}</TableCell>
                       <TableCell sx={{ color: '#94a3b8' }}>{emp.departmentName || '—'}</TableCell>
                       <TableCell sx={{ color: '#ffffff' }}>{emp.teamName || '—'}</TableCell>
-                      <TableCell align="right" sx={{ color: '#ffffff' }}>{emp.utilizationPercentage.toFixed(1)}%</TableCell>
-                      <TableCell align="right" sx={{ color: '#ffffff' }}>{emp.efficiencyScore.toFixed(1)}%</TableCell>
+                      <TableCell align="right" sx={{ color: '#ffffff' }}>
+                        {emp.utilizationPercentage == null ? '—' : `${emp.utilizationPercentage.toFixed(1)}%`}
+                      </TableCell>
+                      <TableCell align="right" sx={{ color: '#ffffff' }}>
+                        {emp.efficiencyScore == null ? '—' : `${emp.efficiencyScore.toFixed(1)}%`}
+                      </TableCell>
                       <TableCell align="right" sx={{ color: '#94a3b8' }}>{emp.plannedHours.toFixed(1)}</TableCell>
                       <TableCell align="right" sx={{ color: '#ffffff' }}>{emp.actualHours.toFixed(1)}</TableCell>
-                      <TableCell align="right" sx={{ color: '#ffffff' }}>{emp.taskCompletionPercentage.toFixed(1)}%</TableCell>
-                      <TableCell align="right" sx={{ color: '#ffffff' }}>{emp.timesheetComplianceScore.toFixed(1)}%</TableCell>
+                      <TableCell align="right" sx={{ color: '#ffffff' }}>
+                        {emp.taskCompletionPercentage == null ? '—' : `${emp.taskCompletionPercentage.toFixed(1)}%`}
+                      </TableCell>
+                      <TableCell align="right" sx={{ color: '#ffffff' }}>
+                        {emp.timesheetComplianceScore == null ? '—' : `${emp.timesheetComplianceScore.toFixed(1)}%`}
+                      </TableCell>
                       <TableCell align="right" sx={{ color: '#ffffff', fontWeight: 800, bgcolor: '#1c2536' }}>
-                        {emp.productivityScore.toFixed(1)} / 100
+                        {emp.productivityScore == null ? '—' : `${emp.productivityScore.toFixed(1)} / 100`}
                       </TableCell>
                     </TableRow>
                   ))}

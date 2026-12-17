@@ -297,9 +297,9 @@ export const RoleForm: React.FC<RoleFormProps> = ({ initialValues, onSubmit, for
           <Typography color="textSecondary">Loading permissions registry...</Typography>
         </Box>
       ) : (
-        <TableContainer component={Paper} elevation={0} sx={{ border: '1px solid #e0e0e0', borderRadius: 2 }}>
-          <Table size="small">
-            <TableHead sx={{ backgroundColor: '#f8f9fa' }}>
+        <TableContainer component={Paper} elevation={0} sx={{ border: '1px solid #e0e0e0', borderRadius: 2, maxHeight: '55vh', overflow: 'auto' }}>
+          <Table size="small" stickyHeader>
+            <TableHead sx={{ '& .MuiTableCell-stickyHeader': { backgroundColor: '#f8f9fa' } }}>
               <TableRow>
                 <TableCell sx={{ fontWeight: 700, py: 1.5 }}>Feature / Operation</TableCell>
                 <TableCell align="center" sx={{ fontWeight: 700, py: 1.5, width: '18%' }}>Create</TableCell>

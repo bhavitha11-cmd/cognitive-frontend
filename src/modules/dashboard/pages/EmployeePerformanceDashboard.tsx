@@ -21,6 +21,22 @@ import { useGetPerformanceRankings } from '../services/dashboardService';
 import { useAuthStore } from '../../../store/useAuthStore';
 import { useGetDepartmentsLookup, useGetTeamsLookup } from '../../hr/services/hrService';
 
+const averageOf = (values: Array<number | null | undefined>): number | null => {
+  const available = values.filter((value): value is number => value != null && Number.isFinite(value));
+  return available.length > 0
+    ? available.reduce((total, value) => total + value, 0) / available.length
+    : null;
+};
+
+const formatMetric = (value: number | null | undefined, decimals = 1): string =>
+  value == null ? '—' : value.toFixed(decimals);
+
+const formatPercent = (value: number | null | undefined): string =>
+  value == null ? '—' : `${value.toFixed(1)}%`;
+
+const formatScore = (value: number | null | undefined): string =>
+  value == null ? '—' : `${value.toFixed(1)} / 100`;
+
 export const EmployeePerformanceDashboard: React.FC = () => {
   const { hasPermission } = useAuthStore();
   const canViewPerformance =
@@ -31,14 +47,16 @@ export const EmployeePerformanceDashboard: React.FC = () => {
   // ── Month options (last 12 months) ────────────────────────────────────────────
   const monthOptions = useMemo(() => {
     const opts: { label: string; value: string; from: string; to: string }[] = [
-      { label: 'All Months', value: '', from: '', to: '' },
+      { label: 'Last 30 Days', value: '', from: '', to: '' },
     ];
     const today = new Date();
     for (let i = 0; i < 12; i++) {
       const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
       const from = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
       const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-      const to = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+      const isCurrentMonth = d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth();
+      const endDay = isCurrentMonth ? today.getDate() : lastDay;
+      const to = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(endDay).padStart(2, '0')}`;
       const label = i === 0
         ? `This Month (${d.toLocaleString('default', { month: 'short', year: 'numeric' })})`
         : d.toLocaleString('default', { month: 'long', year: 'numeric' });
@@ -66,45 +84,29 @@ export const EmployeePerformanceDashboard: React.FC = () => {
     toDate || undefined
   );
 
-  // Fallback Mock data if database is unpopulated (now disabled for real-time E2E compliance)
   const hasRealData = rankings.length > 0;
-  
-  // 1. Calculate Metric Summary KPIs
-  let avgPerfScore = 0;
-  let avgEfficiency = 0;
-  let avgUtilization = 0;
-  let tasksCompletedText = '0 / 0';
-  let taskCompletionPct = 0;
-  let timesheetComplianceVal = 0;
-  let avgQualityScore = 0;
-
-  if (hasRealData) {
-    const totalScore = rankings.reduce((acc: number, curr: any) => acc + (curr.productivityScore ?? curr.productivity_score ?? 0), 0);
-    const totalEff = rankings.reduce((acc: number, curr: any) => acc + (curr.efficiencyScore ?? curr.efficiency_score ?? 0), 0);
-    const totalUtil = rankings.reduce((acc: number, curr: any) => acc + (curr.utilizationPercentage ?? curr.utilization_percentage ?? 0), 0);
-    const totalComp = rankings.reduce((acc: number, curr: any) => acc + (curr.timesheetComplianceScore ?? curr.timesheet_compliance_score ?? 0), 0);
-    const totalTaskPct = rankings.reduce((acc: number, curr: any) => acc + (curr.taskCompletionPercentage ?? curr.task_completion_percentage ?? 0), 0);
-
-    avgPerfScore = totalScore / rankings.length;
-    avgEfficiency = totalEff / rankings.length;
-    avgUtilization = totalUtil / rankings.length;
-    taskCompletionPct = totalTaskPct / rankings.length;
-    timesheetComplianceVal = totalComp / rankings.length;
-    avgQualityScore = avgPerfScore; // Use actual performance score — no fabrication
-
-    // Format tasks completed count
-    const totalPlanned = rankings.reduce((acc: number, curr: any) => acc + (curr.plannedHours ?? curr.planned_hours ?? 0), 0);
-    const totalActual = rankings.reduce((acc: number, curr: any) => acc + (curr.actualHours ?? curr.actual_hours ?? 0), 0);
-    tasksCompletedText = `${Math.round(totalActual / 8)} / ${Math.round(totalPlanned / 8 || 1)}`;
-  }
+  const periodLabel = activePeriod?.label || 'Last 30 Days';
+  const avgPerfScore = averageOf(rankings.map((row) => row.performanceScore));
+  const avgEfficiency = averageOf(rankings.map((row) => row.efficiencyScore));
+  const avgUtilization = averageOf(rankings.map((row) => row.utilizationPercentage));
+  const avgProductivity = averageOf(rankings.map((row) => row.productivityScore));
+  const timesheetComplianceVal = averageOf(rankings.map((row) => row.timesheetComplianceScore));
+  const totalAssignedTasks = rankings.reduce((total, row) => total + row.assignedTasksCount, 0);
+  const totalCompletedTasks = rankings.reduce((total, row) => total + row.completedTasksCount, 0);
+  const taskCompletionPct = totalAssignedTasks > 0
+    ? (totalCompletedTasks / totalAssignedTasks) * 100
+    : null;
+  const tasksCompletedText = totalAssignedTasks > 0
+    ? `${totalCompletedTasks} / ${totalAssignedTasks}`
+    : '—';
 
   const kpis = [
-    { title: 'OVERALL PERFORMANCE SCORE', value: `${avgPerfScore.toFixed(1)} / 100`, desc: avgPerfScore >= 80 ? 'Very Good' : 'Average', color: '#206bc4', icon: <EmojiEventsIcon sx={{ color: '#ffffff' }} /> },
-    { title: 'AVG. EFFICIENCY %', value: `${avgEfficiency.toFixed(1)}%`, desc: 'This Month', color: '#2fb344', icon: <AccessTimeIcon sx={{ color: '#ffffff' }} /> },
-    { title: 'AVG. UTILIZATION %', value: `${avgUtilization.toFixed(1)}%`, desc: 'This Month', color: '#00bcd4', icon: <AccessTimeIcon sx={{ color: '#ffffff' }} /> },
-    { title: 'TASKS COMPLETED', value: tasksCompletedText, desc: `${taskCompletionPct.toFixed(1)}%`, color: '#16a34a', icon: <ChecklistIcon sx={{ color: '#ffffff' }} /> },
-    { title: 'TIMESHEET COMPLIANCE', value: `${timesheetComplianceVal.toFixed(1)}%`, desc: 'This Month', color: '#f59f00', icon: <ChecklistIcon sx={{ color: '#ffffff' }} /> },
-    { title: 'PRODUCTIVITY SCORE (AVG.)', value: `${Math.min(100, avgQualityScore).toFixed(1)} / 100`, desc: avgQualityScore >= 80 ? 'Good' : 'Fair', color: '#ae3ec9', icon: <EmojiEventsIcon sx={{ color: '#ffffff' }} /> },
+    { title: 'OVERALL PERFORMANCE SCORE', value: formatScore(avgPerfScore), desc: avgPerfScore == null ? 'No data' : 'Weighted avg. of available metrics', color: '#206bc4', icon: <EmojiEventsIcon sx={{ color: '#ffffff' }} /> },
+    { title: 'AVG. EFFICIENCY %', value: formatPercent(avgEfficiency), desc: periodLabel, color: '#2fb344', icon: <AccessTimeIcon sx={{ color: '#ffffff' }} /> },
+    { title: 'AVG. UTILIZATION %', value: formatPercent(avgUtilization), desc: periodLabel, color: '#00bcd4', icon: <AccessTimeIcon sx={{ color: '#ffffff' }} /> },
+    { title: 'TASKS COMPLETED', value: tasksCompletedText, desc: formatPercent(taskCompletionPct), color: '#16a34a', icon: <ChecklistIcon sx={{ color: '#ffffff' }} /> },
+    { title: 'TIMESHEET COMPLIANCE', value: formatPercent(timesheetComplianceVal), desc: periodLabel, color: '#f59f00', icon: <ChecklistIcon sx={{ color: '#ffffff' }} /> },
+    { title: 'AVG. PRODUCTIVITY SCORE', value: formatScore(avgProductivity), desc: periodLabel, color: '#ae3ec9', icon: <EmojiEventsIcon sx={{ color: '#ffffff' }} /> },
   ];
 
   // 2. Score Distribution calculation
@@ -115,7 +117,8 @@ export const EmployeePerformanceDashboard: React.FC = () => {
 
   if (hasRealData) {
     rankings.forEach((r: any) => {
-      const score = r.productivityScore ?? r.productivity_score ?? 0;
+      const score = r.performanceScore;
+      if (score == null) return;
       if (score >= 90) excellentCount++;
       else if (score >= 75) goodCount++;
       else if (score >= 60) averageCount++;
@@ -131,71 +134,69 @@ export const EmployeePerformanceDashboard: React.FC = () => {
   ];
 
   // 3. Performance by Department calculation
-  let departmentPerformance: any[] = [];
+  let departmentPerformance: Array<{
+    name: string;
+    score: number | null;
+    efficiency: number | null;
+    utilization: number | null;
+  }> = [];
   if (hasRealData) {
-    const deptsMap: Record<string, { totalScore: number, totalEff: number, totalUtil: number, count: number }> = {};
-    rankings.forEach((r: any) => {
-      const dName = r.departmentName ?? r.department_name ?? 'General';
+    const deptsMap: Record<string, { scores: number[]; efficiencies: number[]; utilizations: number[] }> = {};
+    rankings.forEach((r) => {
+      const dName = r.departmentName ?? 'General';
       if (!deptsMap[dName]) {
-        deptsMap[dName] = { totalScore: 0, totalEff: 0, totalUtil: 0, count: 0 };
+        deptsMap[dName] = { scores: [], efficiencies: [], utilizations: [] };
       }
-      deptsMap[dName].totalScore += r.productivityScore ?? r.productivity_score ?? 0;
-      deptsMap[dName].totalEff += r.efficiencyScore ?? r.efficiency_score ?? 0;
-      deptsMap[dName].totalUtil += r.utilizationPercentage ?? r.utilization_percentage ?? 0;
-      deptsMap[dName].count++;
+      if (r.performanceScore != null) deptsMap[dName].scores.push(r.performanceScore);
+      if (r.efficiencyScore != null) deptsMap[dName].efficiencies.push(r.efficiencyScore);
+      if (r.utilizationPercentage != null) deptsMap[dName].utilizations.push(r.utilizationPercentage);
     });
 
     departmentPerformance = Object.entries(deptsMap).map(([name, val]) => ({
       name,
-      score: Number((val.totalScore / val.count).toFixed(1)),
-      efficiency: Number((val.totalEff / val.count).toFixed(1)),
-      utilization: Number((val.totalUtil / val.count).toFixed(1))
+      score: averageOf(val.scores),
+      efficiency: averageOf(val.efficiencies),
+      utilization: averageOf(val.utilizations),
     }));
-    // Append Overall Average row
     departmentPerformance.push({
       name: 'Overall Average',
-      score: Number(avgPerfScore.toFixed(1)),
-      efficiency: Number(avgEfficiency.toFixed(1)),
-      utilization: Number(avgUtilization.toFixed(1))
+      score: avgPerfScore,
+      efficiency: avgEfficiency,
+      utilization: avgUtilization,
     });
   }
 
-  // 4. Employee Rankings summary table mapping
-  const employeeRankingsList = hasRealData
-    ? rankings.map((r: any) => ({
-        rank: r.performanceRank ?? r.performance_rank,
-        name: r.employeeName ?? r.employee_name,
-        role: r.teamName ?? r.team_name ?? 'Team Member',
-        score: r.productivityScore ?? r.productivity_score,
-        efficiency: `${(r.efficiencyScore ?? r.efficiency_score).toFixed(1)}%`,
-        utilization: `${(r.utilizationPercentage ?? r.utilization_percentage).toFixed(1)}%`,
-        tasks: `${Math.round((r.actualHours ?? r.actual_hours)/8)}/${Math.round((r.plannedHours ?? r.planned_hours)/8 || 1)}`,
-        quality: `${Math.round(r.productivityScore ?? r.productivity_score ?? 0)}/100`,
-        compliance: `${(r.timesheetComplianceScore ?? r.timesheet_compliance_score).toFixed(0)}%`
-      }))
-    : [];
+  const employeeRankingsList = rankings.map((row) => ({
+    rank: row.performanceRank,
+    name: row.employeeName,
+    role: row.teamName ?? 'Team Member',
+    score: row.performanceScore,
+    efficiency: formatPercent(row.efficiencyScore),
+    utilization: formatPercent(row.utilizationPercentage),
+    tasks: row.assignedTasksCount > 0
+      ? `${row.completedTasksCount}/${row.assignedTasksCount}`
+      : '—',
+    productivity: formatScore(row.productivityScore),
+    compliance: formatPercent(row.timesheetComplianceScore),
+  }));
 
-  // 5. Planned vs Actual Top 5 Hours Variance mapping
-  const plannedVsActualTop5 = hasRealData
-    ? rankings.slice(0, 5).map((r: any) => ({
-        name: r.employeeName ?? r.employee_name,
-        planned: r.plannedHours ?? r.planned_hours,
-        actual: r.actualHours ?? r.actual_hours,
-        variance: r.varianceHours ?? r.variance_hours,
-        efficiency: `${(r.efficiencyScore ?? r.efficiency_score).toFixed(1)}%`
-      }))
-    : [];
+  const plannedVsActualTop5 = rankings.slice(0, 5).map((row) => ({
+    name: row.employeeName,
+    planned: row.plannedHours,
+    actual: row.actualHours,
+    variance: row.varianceHours,
+    efficiency: formatPercent(row.efficiencyScore),
+  }));
 
-  const currentMonth = new Date().toLocaleString('default', { month: 'long', year: 'numeric' });
-  const monthlyTrend = hasRealData ? [
-    { name: currentMonth, score: avgPerfScore, efficiency: avgEfficiency }
-  ] : [];
+  const performanceSnapshot = hasRealData && avgPerfScore != null
+    ? [{ name: periodLabel, score: avgPerfScore, efficiency: avgEfficiency }]
+    : [];
 
   const parameters = hasRealData ? [
-    { name: 'Avg. Efficiency', weightage: '30%', score: `${avgEfficiency.toFixed(1)} / 100`, val: Math.min(100, avgEfficiency) },
-    { name: 'Task Completion', weightage: '20%', score: `${taskCompletionPct.toFixed(1)} / 100`, val: Math.min(100, taskCompletionPct) },
-    { name: 'Productivity Score', weightage: '20%', score: `${avgPerfScore.toFixed(1)} / 100`, val: Math.min(100, avgPerfScore) },
-    { name: 'Timesheet Compliance', weightage: '10%', score: `${timesheetComplianceVal.toFixed(1)} / 100`, val: timesheetComplianceVal }
+    { name: 'Utilization', weightage: '40%', score: formatMetric(avgUtilization), val: avgUtilization == null ? null : Math.min(100, avgUtilization) },
+    { name: 'Productivity', weightage: '30%', score: formatMetric(avgProductivity), val: avgProductivity == null ? null : Math.min(100, avgProductivity) },
+    { name: 'Task Completion', weightage: '20%', score: formatMetric(taskCompletionPct), val: taskCompletionPct == null ? null : Math.min(100, taskCompletionPct) },
+    { name: 'Timesheet Compliance', weightage: '10%', score: formatMetric(timesheetComplianceVal), val: timesheetComplianceVal == null ? null : Math.min(100, timesheetComplianceVal) }
   ] : [];
 
   const totalEmployeesCount = rankings.length;
@@ -319,13 +320,13 @@ export const EmployeePerformanceDashboard: React.FC = () => {
 
       {/* Row 1 Content */}
       <Grid container spacing={3} sx={{ mb: 3 }}>
-        {/* Performance Score Trend */}
+        {/* Performance Score Snapshot */}
         <Grid size={{ xs: 12, md: 4 }}>
           <Card sx={{ p: 2, bgcolor: '#121824', borderColor: '#1d243a', border: '1px solid', color: '#ffffff', height: 350 }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1, color: '#94a3b8' }}>PERFORMANCE SCORE TREND</Typography>
+            <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1, color: '#94a3b8' }}>PERFORMANCE SCORE SNAPSHOT</Typography>
             <Divider sx={{ borderColor: '#1d243a', mb: 2 }} />
             <ResponsiveContainer width="99%" height={300} minHeight={0}>
-              <LineChart data={monthlyTrend}>
+              <LineChart data={performanceSnapshot}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1d243a" />
                 <XAxis dataKey="name" stroke="#94a3b8" fontSize={9} />
                 <YAxis stroke="#94a3b8" fontSize={10} />
@@ -400,9 +401,9 @@ export const EmployeePerformanceDashboard: React.FC = () => {
                   {departmentPerformance.map((dept: any, idx: number) => (
                     <TableRow key={idx} sx={{ borderBottom: '1px solid #1d243a', '&:hover': { bgcolor: '#172033' }, fontWeight: dept.name === 'Overall Average' ? 700 : 500 }}>
                       <TableCell sx={{ color: '#ffffff', p: 0.5, fontSize: '0.75rem', fontWeight: dept.name === 'Overall Average' ? 700 : 600 }}>{dept.name}</TableCell>
-                      <TableCell align="right" sx={{ color: '#ffffff', p: 0.5, fontSize: '0.75rem' }}>{dept.score}</TableCell>
-                      <TableCell align="right" sx={{ color: '#ffffff', p: 0.5, fontSize: '0.75rem' }}>{dept.efficiency}%</TableCell>
-                      <TableCell align="right" sx={{ color: '#ffffff', p: 0.5, fontSize: '0.75rem' }}>{dept.utilization}%</TableCell>
+                      <TableCell align="right" sx={{ color: '#ffffff', p: 0.5, fontSize: '0.75rem' }}>{formatMetric(dept.score)}</TableCell>
+                      <TableCell align="right" sx={{ color: '#ffffff', p: 0.5, fontSize: '0.75rem' }}>{formatPercent(dept.efficiency)}</TableCell>
+                      <TableCell align="right" sx={{ color: '#ffffff', p: 0.5, fontSize: '0.75rem' }}>{formatPercent(dept.utilization)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -430,7 +431,7 @@ export const EmployeePerformanceDashboard: React.FC = () => {
                     <TableCell align="right" sx={{ color: '#94a3b8', fontWeight: 700, p: 0.5, fontSize: '0.75rem' }}>Efficiency</TableCell>
                     <TableCell align="right" sx={{ color: '#94a3b8', fontWeight: 700, p: 0.5, fontSize: '0.75rem' }}>Utilization</TableCell>
                     <TableCell align="right" sx={{ color: '#94a3b8', fontWeight: 700, p: 0.5, fontSize: '0.75rem' }}>Tasks Done</TableCell>
-                    <TableCell align="right" sx={{ color: '#94a3b8', fontWeight: 700, p: 0.5, fontSize: '0.75rem' }}>Quality Score</TableCell>
+                    <TableCell align="right" sx={{ color: '#94a3b8', fontWeight: 700, p: 0.5, fontSize: '0.75rem' }}>Productivity</TableCell>
                     <TableCell align="right" sx={{ color: '#94a3b8', fontWeight: 700, p: 0.5, fontSize: '0.75rem' }}>Compliance</TableCell>
                   </TableRow>
                 </TableHead>
@@ -440,11 +441,11 @@ export const EmployeePerformanceDashboard: React.FC = () => {
                       <TableCell sx={{ color: '#ffffff', p: 0.5, fontSize: '0.75rem', fontWeight: 700 }}>{emp.rank}</TableCell>
                       <TableCell sx={{ color: '#ffffff', p: 0.5, fontSize: '0.75rem', fontWeight: 600 }}>{emp.name}</TableCell>
                       <TableCell sx={{ color: '#94a3b8', p: 0.5, fontSize: '0.75rem' }}>{emp.role}</TableCell>
-                      <TableCell align="right" sx={{ color: '#ffffff', p: 0.5, fontSize: '0.75rem', fontWeight: 700 }}>{emp.score.toFixed(1)}</TableCell>
+                      <TableCell align="right" sx={{ color: '#ffffff', p: 0.5, fontSize: '0.75rem', fontWeight: 700 }}>{formatMetric(emp.score)}</TableCell>
                       <TableCell align="right" sx={{ color: '#ffffff', p: 0.5, fontSize: '0.75rem' }}>{emp.efficiency}</TableCell>
                       <TableCell align="right" sx={{ color: '#ffffff', p: 0.5, fontSize: '0.75rem' }}>{emp.utilization}</TableCell>
                       <TableCell align="right" sx={{ color: '#ffffff', p: 0.5, fontSize: '0.75rem' }}>{emp.tasks}</TableCell>
-                      <TableCell align="right" sx={{ color: '#ffffff', p: 0.5, fontSize: '0.75rem' }}>{emp.quality}</TableCell>
+                      <TableCell align="right" sx={{ color: '#ffffff', p: 0.5, fontSize: '0.75rem' }}>{emp.productivity}</TableCell>
                       <TableCell align="right" sx={{ color: '#10b981', p: 0.5, fontSize: '0.75rem', fontWeight: 700 }}>{emp.compliance}</TableCell>
                     </TableRow>
                   ))}
@@ -476,18 +477,22 @@ export const EmployeePerformanceDashboard: React.FC = () => {
                       <TableCell align="right" sx={{ color: '#94a3b8', p: 0.5, fontSize: '0.75rem' }}>{p.weightage}</TableCell>
                       <TableCell align="right" sx={{ color: '#ffffff', p: 0.5, fontSize: '0.75rem', fontWeight: 600 }}>{p.score}</TableCell>
                       <TableCell sx={{ p: 0.5, width: 80 }}>
-                        <LinearProgress
-                          variant="determinate"
-                          value={p.val}
-                          sx={{
-                            height: 6,
-                            borderRadius: 1,
-                            bgcolor: '#1d243a',
-                            '& .MuiLinearProgress-bar': {
-                              bgcolor: p.val >= 90 ? '#2fb344' : p.val >= 80 ? '#f59f00' : '#d63939'
-                            }
-                          }}
-                        />
+                        {p.val == null ? (
+                          <Typography variant="caption" sx={{ color: '#94a3b8' }}>—</Typography>
+                        ) : (
+                          <LinearProgress
+                            variant="determinate"
+                            value={p.val}
+                            sx={{
+                              height: 6,
+                              borderRadius: 1,
+                              bgcolor: '#1d243a',
+                              '& .MuiLinearProgress-bar': {
+                                bgcolor: p.val >= 90 ? '#2fb344' : p.val >= 80 ? '#f59f00' : '#d63939'
+                              }
+                            }}
+                          />
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -543,7 +548,10 @@ export const EmployeePerformanceDashboard: React.FC = () => {
               <ResponsiveContainer width="99%" height={175} minHeight={150}>
                 <PieChart>
                   <Pie
-                    data={[{ value: taskCompletionPct }, { value: Math.max(0, 100 - taskCompletionPct) }]}
+                    data={[
+                      { value: taskCompletionPct ?? 0 },
+                      { value: Math.max(0, 100 - (taskCompletionPct ?? 0)) },
+                    ]}
                     dataKey="value"
                     startAngle={180}
                     endAngle={0}
@@ -558,8 +566,10 @@ export const EmployeePerformanceDashboard: React.FC = () => {
                 </PieChart>
               </ResponsiveContainer>
               <Box sx={{ position: 'absolute', bottom: '15%', textAlign: 'center' }}>
-                <Typography variant="h5" sx={{ fontWeight: 850 }}>{taskCompletionPct.toFixed(1)}%</Typography>
-                <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '0.6875rem' }}>{tasksCompletedText} Tasks</Typography>
+                <Typography variant="h5" sx={{ fontWeight: 850 }}>{formatPercent(taskCompletionPct)}</Typography>
+                <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '0.6875rem' }}>
+                  {totalAssignedTasks > 0 ? `${tasksCompletedText} tasks` : 'No assigned tasks'}
+                </Typography>
               </Box>
             </Box>
           </Card>
@@ -574,7 +584,10 @@ export const EmployeePerformanceDashboard: React.FC = () => {
               <ResponsiveContainer width="99%" height={175} minHeight={150}>
                 <PieChart>
                   <Pie
-                    data={[{ value: avgUtilization }, { value: Math.max(0, 100 - avgUtilization) }]}
+                    data={[
+                      { value: Math.min(100, avgUtilization ?? 0) },
+                      { value: Math.max(0, 100 - Math.min(100, avgUtilization ?? 0)) },
+                    ]}
                     dataKey="value"
                     startAngle={180}
                     endAngle={0}
@@ -589,7 +602,7 @@ export const EmployeePerformanceDashboard: React.FC = () => {
                 </PieChart>
               </ResponsiveContainer>
               <Box sx={{ position: 'absolute', bottom: '15%', textAlign: 'center' }}>
-                <Typography variant="h5" sx={{ fontWeight: 850 }}>{avgUtilization.toFixed(1)}%</Typography>
+                <Typography variant="h5" sx={{ fontWeight: 850 }}>{formatPercent(avgUtilization)}</Typography>
                 <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '0.6875rem' }}>Avg. Utilization</Typography>
               </Box>
             </Box>
@@ -603,10 +616,10 @@ export const EmployeePerformanceDashboard: React.FC = () => {
             <Divider sx={{ borderColor: '#1d243a', mb: 1.5 }} />
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, flexGrow: 1 }}>
               {[
-                { txt: `Overall performance score is currently at ${avgPerfScore.toFixed(1)}%.`, color: '#2fb344', icon: <ArrowDropUpIcon sx={{ color: '#2fb344' }} /> },
-                { txt: `Average efficiency is at ${avgEfficiency.toFixed(1)}%. Keep up the good work!`, color: '#2fb344', icon: <CheckCircleIcon sx={{ fontSize: 14, color: '#2fb344', mt: 0.2 }} /> },
-                { txt: `${rankings.filter((r: any) => (r.utilizationPercentage ?? r.utilization_percentage) < 50).length} employees have low utilization (<50%). Review workload.`, color: '#f59f00', icon: <WarningIcon sx={{ fontSize: 14, color: '#f59f00', mt: 0.2 }} /> },
-                { txt: `${rankings.filter((r: any) => (r.timesheetComplianceScore ?? r.timesheet_compliance_score) < 90).length} employees need improvement in timesheet compliance.`, color: '#d63939', icon: <WarningIcon sx={{ fontSize: 14, color: '#d63939', mt: 0.2 }} /> }
+                { txt: `Overall performance score is ${formatScore(avgPerfScore)}.`, color: '#2fb344', icon: <ArrowDropUpIcon sx={{ color: '#2fb344' }} /> },
+                { txt: `Average efficiency for ${periodLabel.toLowerCase()} is ${formatPercent(avgEfficiency)}.`, color: '#2fb344', icon: <CheckCircleIcon sx={{ fontSize: 14, color: '#2fb344', mt: 0.2 }} /> },
+                { txt: `${rankings.filter((row) => row.utilizationPercentage != null && row.utilizationPercentage < 50).length} employees have low utilization (<50%).`, color: '#f59f00', icon: <WarningIcon sx={{ fontSize: 14, color: '#f59f00', mt: 0.2 }} /> },
+                { txt: `${rankings.filter((row) => row.timesheetComplianceScore != null && row.timesheetComplianceScore < 90).length} employees need improvement in timesheet compliance.`, color: '#d63939', icon: <WarningIcon sx={{ fontSize: 14, color: '#d63939', mt: 0.2 }} /> }
               ].map((insight: any, idx: number) => (
                 <Box key={idx} sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', bgcolor: '#161f30', p: 1, borderRadius: 1.5 }}>
                   {insight.icon}

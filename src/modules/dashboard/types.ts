@@ -304,19 +304,22 @@ export interface EmployeePerformanceRow {
   employeeId: string
   employeeCode: string
   employeeName: string
-  departmentName?: string
-  teamName?: string
-  utilizationPercentage: number
+  departmentName?: string | null
+  teamName?: string | null
+  utilizationPercentage: number | null
   plannedHours: number
   actualHours: number
   varianceHours: number
-  taskCompletionPercentage: number
+  assignedTasksCount: number
+  completedTasksCount: number
+  taskCompletionPercentage: number | null
   averageHoursPerTask: number
   averageDelayDays: number
   reworkHours: number
-  productivityScore: number
-  efficiencyScore: number
-  timesheetComplianceScore: number
+  productivityScore: number | null
+  efficiencyScore: number | null
+  timesheetComplianceScore: number | null
+  performanceScore: number | null
   performanceRank: number
 }
 
