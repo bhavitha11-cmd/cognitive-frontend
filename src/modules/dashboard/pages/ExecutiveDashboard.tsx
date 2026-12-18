@@ -12,7 +12,6 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ReceiptIcon from '@mui/icons-material/Receipt';
 import GroupIcon from '@mui/icons-material/Group';
 import BarChartIcon from '@mui/icons-material/BarChart';
-import CurrencyRupeeIcon from '@mui/icons-material/CurrencyRupee';
 import BusinessIcon from '@mui/icons-material/Business';
 import PersonIcon from '@mui/icons-material/Person';
 import WorkIcon from '@mui/icons-material/Work';
@@ -99,10 +98,6 @@ export const ExecutiveDashboard: React.FC = () => {
     : '0.0';
 
   const overBudgetCount = (charts?.plannedVsActual ?? []).filter((p: any) => p.actualHours > p.plannedHours).length;
-  const estimatedRevenue = summary?.actualHours ? (summary.actualHours * 1000) : 0;
-  const formattedRevenue = estimatedRevenue >= 100000 
-    ? `₹${(estimatedRevenue / 100000).toFixed(2)} L` 
-    : `₹${estimatedRevenue.toLocaleString()}`;
 
   const kpis = [
     { title: 'TOTAL PROJECTS', value: summary?.totalProjects ?? 0, desc: `${summary?.activeProjects ?? 0} Active Projects`, color: '#206bc4', icon: <FolderIcon sx={{ color: '#ffffff' }} /> },
@@ -116,7 +111,6 @@ export const ExecutiveDashboard: React.FC = () => {
     { title: 'OVER BUDGET PROJECTS', value: overBudgetCount, desc: 'Over Planned Hours', color: '#f76707', icon: <ReceiptIcon sx={{ color: '#ffffff' }} /> },
     { title: 'PENDING TIMESHEETS', value: summary?.pendingTimesheetsCount ?? 0, desc: 'Timesheet Approvals', color: '#f59f00', icon: <AssignmentIcon sx={{ color: '#ffffff' }} /> },
     { title: 'EMPLOYEES', value: summary?.employeesWorkingToday ?? 0, desc: 'Active Attendance', color: '#ae3ec9', icon: <GroupIcon sx={{ color: '#ffffff' }} /> },
-    { title: 'REVENUE (EST.)', value: formattedRevenue, desc: 'Based on Logged Hours', color: '#2fb344', icon: <CurrencyRupeeIcon sx={{ color: '#ffffff' }} /> },
   ];
 
   // Overview Tab Chart Calculations
@@ -283,7 +277,7 @@ export const ExecutiveDashboard: React.FC = () => {
           <WidgetErrorBoundary title="Executive summary cards" onRetry={refetchSummary}>
             <Grid container spacing={2} sx={{ mb: 3 }}>
               {summaryLoading ? (
-                Array.from({ length: 12 }).map((_, idx) => (
+                Array.from({ length: kpis.length }).map((_, idx) => (
                   <Grid size={{ xs: 12, sm: 6, md: 2 }} key={idx}>
                     <CardSkeleton />
                   </Grid>
